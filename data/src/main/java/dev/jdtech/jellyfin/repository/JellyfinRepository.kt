@@ -12,12 +12,15 @@ import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
+import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.GroupInfoDto
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.PublicSystemInfo
+import org.jellyfin.sdk.model.api.SyncPlayUserAccessType
 import org.jellyfin.sdk.model.api.UserConfiguration
 
 interface JellyfinRepository {
@@ -89,6 +92,46 @@ interface JellyfinRepository {
     suspend fun getMediaSources(itemId: UUID, includePath: Boolean = false): List<FindroidSource>
 
     suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String
+
+    suspend fun getSyncPlayAccess(): SyncPlayUserAccessType
+
+    suspend fun getSyncPlayGroups(): List<GroupInfoDto>
+
+    suspend fun createSyncPlayGroup(groupName: String = ""): GroupInfoDto?
+
+    suspend fun joinSyncPlayGroup(groupId: UUID)
+
+    suspend fun leaveSyncPlayGroup()
+
+    suspend fun syncPlayPause()
+
+    suspend fun syncPlayUnpause()
+
+    suspend fun syncPlaySeek(positionTicks: Long)
+
+    suspend fun syncPlayStop()
+
+    suspend fun syncPlayReady(
+        `when`: LocalDateTime,
+        positionTicks: Long,
+        isPlaying: Boolean,
+        playlistItemId: UUID,
+    )
+
+    suspend fun syncPlayBuffering(
+        `when`: LocalDateTime,
+        positionTicks: Long,
+        isPlaying: Boolean,
+        playlistItemId: UUID,
+    )
+
+    suspend fun syncPlayPing(pingMs: Long)
+
+    suspend fun syncPlaySetNewQueue(
+        playingQueue: List<UUID>,
+        playingItemPosition: Int = 0,
+        startPositionTicks: Long = 0L,
+    )
 
     suspend fun getSegments(itemId: UUID): List<FindroidSegment>
 

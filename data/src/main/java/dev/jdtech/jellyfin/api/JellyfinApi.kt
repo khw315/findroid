@@ -16,6 +16,7 @@ import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.suggestionApi
+import org.jellyfin.sdk.api.client.extensions.syncPlayApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.api.client.extensions.trickPlayApi
 import org.jellyfin.sdk.api.client.extensions.userApi
@@ -69,6 +70,7 @@ class JellyfinApi(
     val sessionApi = api.sessionApi
     val showApi = api.showApi
     val suggestionApi = api.suggestionApi
+    val syncPlayApi = api.syncPlayApi
     val systemApi = api.systemApi
     val trickPlayApi = api.trickPlayApi
     val userApi = api.userApi
