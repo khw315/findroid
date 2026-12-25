@@ -17,8 +17,12 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.models.FindroidEpisode
+import dev.jdtech.jellyfin.models.FindroidMovie
+import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidSegmentType
+import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
@@ -28,12 +32,16 @@ import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import dev.jdtech.jellyfin.syncplay.SyncPlayDriftAction
+import dev.jdtech.jellyfin.syncplay.SyncPlayEvent
+import dev.jdtech.jellyfin.syncplay.SyncPlayManager
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.ceil
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +62,7 @@ constructor(
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val savedStateHandle: SavedStateHandle,
+    private val syncPlayManager: SyncPlayManager,
 ) : ViewModel(), Player.Listener {
     val player: Player
 
@@ -66,6 +75,7 @@ constructor(
                 currentTrickplay = null,
                 currentChapters = emptyList(),
                 fileLoaded = false,
+                isInSyncPlayGroup = syncPlayManager.state.value.isInGroup,
             ),
         )
     val uiState = _uiState.asStateFlow()
@@ -80,6 +90,7 @@ constructor(
         val currentTrickplay: Trickplay?,
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
+        val isInSyncPlayGroup: Boolean = false,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -99,6 +110,10 @@ constructor(
     private var segmentsAutoSkipMode: String = "always"
 
     var playbackSpeed: Float = 1f
+    private var isSpeedSyncActive: Boolean = false
+    private var hasPerformedInitialSyncPlaySnap: Boolean = false
+    private var initialSyncPlayFallbackJob: Job? = null
+    private var scheduledUnpauseJob: Job? = null
 
     var isInPictureInPictureMode: Boolean = false
 
@@ -174,8 +189,15 @@ constructor(
             }
     }
 
-    fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
+    fun initializePlayer(
+        itemId: UUID,
+        itemKind: String,
+        startFromBeginning: Boolean = false,
+        startPositionMs: Long? = null,
+        fromSyncPlayQueue: Boolean = false,
+    ) {
         player.addListener(this)
+        observeSyncPlayEvents()
 
         viewModelScope.launch {
             val startItem =
@@ -210,15 +232,266 @@ constructor(
             }
 
             val startPosition =
-                if (playbackPosition == 0L) {
-                    items.getOrNull(currentMediaItemIndex)?.playbackPosition ?: C.TIME_UNSET
-                } else {
-                    playbackPosition
+                when {
+                    startPositionMs != null && startPositionMs >= 0L -> startPositionMs
+                    playbackPosition == 0L ->
+                        items.getOrNull(currentMediaItemIndex)?.playbackPosition ?: C.TIME_UNSET
+                    else -> playbackPosition
                 }
 
+            hasPerformedInitialSyncPlaySnap = false
+            initialSyncPlayFallbackJob?.cancel()
             player.setMediaItems(mediaItems, 0, startPosition)
+            if (syncPlayManager.state.value.isInGroup) {
+                if (
+                    !fromSyncPlayQueue &&
+                        syncPlayManager.state.value.currentItemId != startItem.itemId
+                ) {
+                    try {
+                        repository.syncPlaySetNewQueue(
+                            playingQueue = listOf(startItem.itemId),
+                            startPositionTicks = startPosition.coerceAtLeast(0L).times(10_000L),
+                        )
+                    } catch (e: Exception) {
+                        Timber.w(e, "Failed to set SyncPlay queue on player start")
+                    }
+                }
+                syncPlayManager.markRemoteCommandApplied(2000L)
+                player.playWhenReady = false
+                player.prepare()
+                syncPlayManager.notifyBuffering(
+                    positionMs = startPosition.coerceAtLeast(0L),
+                    isPlaying = false,
+                )
+            } else {
+                player.prepare()
+                player.play()
+            }
+        }
+    }
+
+    private fun observeSyncPlayEvents() {
+        viewModelScope.launch {
+            syncPlayManager.state.collect { syncState ->
+                _uiState.update { it.copy(isInSyncPlayGroup = syncState.isInGroup) }
+            }
+        }
+        viewModelScope.launch {
+            syncPlayManager.events.collect { event ->
+                syncPlayManager.isApplyingRemoteCommand = true
+                syncPlayManager.markRemoteCommandApplied()
+                try {
+                    when (event) {
+                        is SyncPlayEvent.Unpause -> {
+                            initialSyncPlayFallbackJob?.cancel()
+                            scheduledUnpauseJob?.cancel()
+                            val delayMs = event.targetLocalTimeMs - System.currentTimeMillis()
+                            if (delayMs > 40L) {
+                                player.pause()
+                                if (
+                                    kotlin.math.abs(player.currentPosition - event.positionMs) >
+                                        250L
+                                ) {
+                                    player.seekTo(event.positionMs)
+                                }
+                                scheduledUnpauseJob = viewModelScope.launch {
+                                    delay(delayMs.coerceAtMost(5000L))
+                                    syncPlayManager.isApplyingRemoteCommand = true
+                                    syncPlayManager.markRemoteCommandApplied()
+                                    try {
+                                        player.playWhenReady = true
+                                        player.play()
+                                    } finally {
+                                        syncPlayManager.isApplyingRemoteCommand = false
+                                    }
+                                }
+                            } else {
+                                val targetPos = event.positionMs + (-delayMs).coerceAtLeast(0L)
+                                if (kotlin.math.abs(player.currentPosition - targetPos) > 400L) {
+                                    player.seekTo(targetPos)
+                                }
+                                player.playWhenReady = true
+                                player.play()
+                            }
+                        }
+                        is SyncPlayEvent.Pause -> {
+                            initialSyncPlayFallbackJob?.cancel()
+                            scheduledUnpauseJob?.cancel()
+                            player.playWhenReady = false
+                            player.pause()
+                            if (
+                                kotlin.math.abs(player.currentPosition - event.positionMs) > 1500L
+                            ) {
+                                player.seekTo(event.positionMs)
+                            }
+                        }
+                        is SyncPlayEvent.Seek -> {
+                            player.seekTo(event.positionMs)
+                        }
+                        is SyncPlayEvent.Stop -> {
+                            scheduledUnpauseJob?.cancel()
+                            player.stop()
+                        }
+                        is SyncPlayEvent.PlayQueue -> {
+                            val currentId = player.currentMediaItem?.mediaId
+                            if (currentId != null && currentId != event.itemId.toString()) {
+                                switchToSyncPlayItem(
+                                    itemId = event.itemId,
+                                    startPositionMs = event.startPositionMs,
+                                )
+                            } else {
+                                if (
+                                    kotlin.math.abs(
+                                        player.currentPosition - event.startPositionMs,
+                                    ) > 2500L
+                                ) {
+                                    player.seekTo(event.startPositionMs)
+                                }
+                                if (event.isPlaying) {
+                                    player.playWhenReady = true
+                                    player.play()
+                                } else {
+                                    player.playWhenReady = false
+                                    player.pause()
+                                }
+                            }
+                        }
+                        is SyncPlayEvent.Resync -> {
+                            scheduledUnpauseJob?.cancel()
+                            player.seekTo(event.positionMs)
+                            if (event.isPlaying) {
+                                player.playWhenReady = true
+                                player.play()
+                            } else {
+                                player.playWhenReady = false
+                                player.pause()
+                            }
+                        }
+                        is SyncPlayEvent.GroupWaiting -> {
+                            when (player.playbackState) {
+                                Player.STATE_READY ->
+                                    syncPlayManager.notifyReady(
+                                        positionMs = player.currentPosition,
+                                        isPlaying = false,
+                                    )
+                                Player.STATE_BUFFERING ->
+                                    syncPlayManager.notifyBuffering(
+                                        positionMs = player.currentPosition,
+                                        isPlaying = false,
+                                    )
+                                else -> Unit
+                            }
+                        }
+                    }
+                } finally {
+                    syncPlayManager.isApplyingRemoteCommand = false
+                }
+            }
+        }
+    }
+
+    fun checkSyncPlayDrift() {
+        if (player.playbackState != Player.STATE_READY) return
+        when (
+            val action =
+                syncPlayManager.evaluateDrift(
+                    currentPositionMs = player.currentPosition,
+                    isPlayerPlaying = player.isPlaying,
+                )
+        ) {
+            is SyncPlayDriftAction.InSync -> {
+                if (isSpeedSyncActive) {
+                    isSpeedSyncActive = false
+                    player.setPlaybackSpeed(playbackSpeed)
+                }
+            }
+            is SyncPlayDriftAction.AdjustSpeed -> {
+                isSpeedSyncActive = true
+                player.setPlaybackSpeed(playbackSpeed * action.speedMultiplier)
+            }
+            is SyncPlayDriftAction.PauseWait -> {
+                if (isSpeedSyncActive) {
+                    isSpeedSyncActive = false
+                    player.setPlaybackSpeed(playbackSpeed)
+                }
+                viewModelScope.launch {
+                    syncPlayManager.isApplyingRemoteCommand = true
+                    try {
+                        player.pause()
+                        delay(action.waitMs)
+                        if (syncPlayManager.state.value.isInGroup) {
+                            player.play()
+                        }
+                    } finally {
+                        syncPlayManager.isApplyingRemoteCommand = false
+                    }
+                }
+            }
+            is SyncPlayDriftAction.Seek -> {
+                if (isSpeedSyncActive) {
+                    isSpeedSyncActive = false
+                    player.setPlaybackSpeed(playbackSpeed)
+                }
+                syncPlayManager.isApplyingRemoteCommand = true
+                try {
+                    player.seekTo(action.targetPositionMs)
+                } finally {
+                    syncPlayManager.isApplyingRemoteCommand = false
+                }
+            }
+        }
+    }
+
+    fun resyncSyncPlay() {
+        syncPlayManager.requestManualResync()
+    }
+
+    private fun switchToSyncPlayItem(itemId: UUID, startPositionMs: Long) {
+        viewModelScope.launch {
+            val resolvedKind =
+                try {
+                    when (repository.getItem(itemId)) {
+                        is FindroidMovie -> BaseItemKind.MOVIE
+                        is FindroidEpisode -> BaseItemKind.EPISODE
+                        is FindroidSeason -> BaseItemKind.SEASON
+                        is FindroidShow -> BaseItemKind.SERIES
+                        else -> BaseItemKind.MOVIE
+                    }
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to resolve BaseItemKind for SyncPlay switch $itemId")
+                    BaseItemKind.MOVIE
+                }
+
+            val nextItem =
+                try {
+                    playlistManager.getInitialItem(
+                        itemId = itemId,
+                        itemKind = resolvedKind,
+                        mediaSourceIndex = null,
+                        startFromBeginning = true,
+                    )
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to load SyncPlay item $itemId")
+                    null
+                } ?: return@launch
+
+            hasPerformedInitialSyncPlaySnap = false
+            initialSyncPlayFallbackJob?.cancel()
+            scheduledUnpauseJob?.cancel()
+            items = mutableListOf(nextItem)
+            currentMediaItemIndex = 0
+            syncPlayManager.markRemoteCommandApplied(2000L)
+            player.setMediaItems(
+                listOf(nextItem.toMediaItem()),
+                0,
+                startPositionMs.coerceAtLeast(0L),
+            )
+            player.playWhenReady = false
             player.prepare()
-            player.play()
+            syncPlayManager.notifyBuffering(
+                positionMs = startPositionMs.coerceAtLeast(0L),
+                isPlaying = false,
+            )
         }
     }
 
@@ -266,6 +539,9 @@ constructor(
             }
         }
 
+        initialSyncPlayFallbackJob?.cancel()
+        scheduledUnpauseJob?.cancel()
+
         _uiState.update { it.copy(currentTrickplay = null) }
         playWhenReady = false
         playbackPosition = 0L
@@ -278,8 +554,9 @@ constructor(
         Timber.d("Updating playback progress")
         viewModelScope.launch(Dispatchers.Main) {
             savedStateHandle["position"] = player.currentPosition
-            if (player.currentMediaItem != null && player.currentMediaItem!!.mediaId.isNotEmpty()) {
-                val itemId = UUID.fromString(player.currentMediaItem!!.mediaId)
+            val mediaId = player.currentMediaItem?.mediaId
+            if (!mediaId.isNullOrEmpty()) {
+                val itemId = UUID.fromString(mediaId)
                 try {
                     repository.postPlaybackProgress(
                         itemId,
@@ -406,6 +683,14 @@ constructor(
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+            if (playWhenReady) {
+                syncPlayManager.notifyPlay()
+            } else {
+                syncPlayManager.notifyPause()
+            }
+        }
+
         // Report playback stopped for current item and transition to the next one
         if (
             !playWhenReady &&
@@ -439,10 +724,53 @@ constructor(
             }
             ExoPlayer.STATE_BUFFERING -> {
                 stateString = "ExoPlayer.STATE_BUFFERING -"
+                syncPlayManager.notifyBuffering(
+                    positionMs = player.currentPosition,
+                    isPlaying = player.isPlaying,
+                )
             }
             ExoPlayer.STATE_READY -> {
                 stateString = "ExoPlayer.STATE_READY     -"
                 _uiState.update { it.copy(fileLoaded = true) }
+                if (syncPlayManager.state.value.isInGroup && !hasPerformedInitialSyncPlaySnap) {
+                    hasPerformedInitialSyncPlaySnap = true
+                    val expectedMs = syncPlayManager.getExpectedPositionMs()
+                    if (
+                        expectedMs != null &&
+                            kotlin.math.abs(player.currentPosition - expectedMs) > 350L
+                    ) {
+                        syncPlayManager.isApplyingRemoteCommand = true
+                        syncPlayManager.markRemoteCommandApplied()
+                        try {
+                            player.seekTo(expectedMs)
+                        } finally {
+                            syncPlayManager.isApplyingRemoteCommand = false
+                        }
+                    }
+                    syncPlayManager.notifyReady(
+                        positionMs = player.currentPosition,
+                        isPlaying = player.isPlaying,
+                    )
+                    if (!player.playWhenReady) {
+                        initialSyncPlayFallbackJob?.cancel()
+                        initialSyncPlayFallbackJob = viewModelScope.launch {
+                            delay(1500L)
+                            if (syncPlayManager.state.value.isInGroup && !player.isPlaying) {
+                                syncPlayManager.requestManualResync()
+                                delay(500L)
+                                if (!player.isPlaying) {
+                                    syncPlayManager.markRemoteCommandApplied()
+                                    player.play()
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    syncPlayManager.notifyReady(
+                        positionMs = player.currentPosition,
+                        isPlaying = player.isPlaying,
+                    )
+                }
             }
             ExoPlayer.STATE_ENDED -> {
                 stateString = "ExoPlayer.STATE_ENDED     -"
@@ -667,6 +995,17 @@ constructor(
      */
     fun seekToPreviousChapter(): PlayerChapter? {
         return getPreviousChapterIndex()?.let { seekToChapter(it) }
+    }
+
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && syncPlayManager.state.value.isInGroup) {
+            syncPlayManager.notifySeek(newPosition.positionMs)
+        }
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
