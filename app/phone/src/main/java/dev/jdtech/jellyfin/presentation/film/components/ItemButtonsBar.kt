@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -52,6 +53,7 @@ fun ItemButtonsBar(
     modifier: Modifier = Modifier,
     downloaderState: DownloaderState? = null,
     canPlay: Boolean = true,
+    onCastClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
@@ -178,6 +180,14 @@ fun ItemButtonsBar(
                                 contentDescription = null,
                             )
                         }
+                    }
+                }
+                if (onCastClick != null) {
+                    FilledTonalIconButton(onClick = onCastClick) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_cast),
+                            contentDescription = stringResource(CoreR.string.cast),
+                        )
                     }
                 }
             }
