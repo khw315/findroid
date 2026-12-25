@@ -159,12 +159,7 @@ fun EpisodeScreen(
             state = syncPlayState,
             onRefresh = { syncPlayViewModel.refresh() },
             onSilentRefresh = { syncPlayViewModel.refresh(silent = true) },
-            onCreateSyncPlayGroup = {
-                syncPlayViewModel.createSyncPlayGroup(
-                    fallbackItemId = episodeId,
-                    fallbackItemKind = BaseItemKind.EPISODE,
-                )
-            },
+            onCreateSyncPlayGroup = { syncPlayViewModel.createSyncPlayGroup() },
             onJoinSyncPlayGroup = { groupId ->
                 syncPlayViewModel.joinSyncPlayGroup(
                     groupId = groupId,

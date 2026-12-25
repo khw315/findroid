@@ -196,6 +196,7 @@ constructor(
         startPositionMs: Long? = null,
         fromSyncPlayQueue: Boolean = false,
     ) {
+        syncPlayManager.isPlayerActive = true
         player.addListener(this)
         observeSyncPlayEvents()
 
@@ -541,6 +542,7 @@ constructor(
 
         initialSyncPlayFallbackJob?.cancel()
         scheduledUnpauseJob?.cancel()
+        syncPlayManager.isPlayerActive = false
 
         _uiState.update { it.copy(currentTrickplay = null) }
         playWhenReady = false

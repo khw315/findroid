@@ -13,12 +13,12 @@ import dev.jdtech.jellyfin.syncplay.SyncPlayManager
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -64,11 +64,10 @@ constructor(
         )
     val state = _state.asStateFlow()
 
-    private val eventsChannel = Channel<SyncPlayUiEvent>(Channel.BUFFERED)
-    val events = eventsChannel.receiveAsFlow()
+    private val _events = MutableSharedFlow<SyncPlayUiEvent>(extraBufferCapacity = 0)
+    val events = _events.asSharedFlow()
 
     private var isJoiningGroup: Boolean = false
-    private var lastOpenedPlaylistItemId: UUID? = null
 
     init {
         viewModelScope.launch { loadSyncPlayAccess() }
@@ -80,24 +79,35 @@ constructor(
                         syncPlayGroups = sortGroups(_state.value.syncPlayGroups, syncState.groupId),
                     )
                 if (!syncState.isInGroup) {
-                    lastOpenedPlaylistItemId = null
+                    syncPlayManager.lastOpenedPlaylistItemId = null
+                    syncPlayManager.lastOpenedItemId = null
                 }
             }
         }
         viewModelScope.launch {
             syncPlayManager.events.filterIsInstance<SyncPlayEvent.PlayQueue>().collect { event ->
-                if (isJoiningGroup || event.playlistItemId == lastOpenedPlaylistItemId) {
+                if (
+                    isJoiningGroup ||
+                        syncPlayManager.isPlayerActive ||
+                        event.playlistItemId == syncPlayManager.lastOpenedPlaylistItemId ||
+                        event.itemId == syncPlayManager.lastOpenedItemId
+                ) {
+                    syncPlayManager.lastOpenedPlaylistItemId = event.playlistItemId
+                    syncPlayManager.lastOpenedItemId = event.itemId
                     return@collect
                 }
-                lastOpenedPlaylistItemId = event.playlistItemId
-                val itemKind = resolveItemKind(event.itemId)
-                eventsChannel.send(
-                    SyncPlayUiEvent.OpenPlayer(
-                        itemId = event.itemId,
-                        itemKind = itemKind,
-                        startPositionMs = event.startPositionMs,
-                    ),
-                )
+                syncPlayManager.lastOpenedPlaylistItemId = event.playlistItemId
+                syncPlayManager.lastOpenedItemId = event.itemId
+                if (_events.subscriptionCount.value > 0) {
+                    val itemKind = resolveItemKind(event.itemId)
+                    _events.emit(
+                        SyncPlayUiEvent.OpenPlayer(
+                            itemId = event.itemId,
+                            itemKind = itemKind,
+                            startPositionMs = event.startPositionMs,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -133,10 +143,7 @@ constructor(
         }
     }
 
-    fun createSyncPlayGroup(
-        fallbackItemId: UUID? = null,
-        fallbackItemKind: BaseItemKind? = null,
-    ) {
+    fun createSyncPlayGroup() {
         if (!_state.value.canCreateGroup || _state.value.isCreatingGroup) return
         viewModelScope.launch {
             _state.value = _state.value.copy(isCreatingGroup = true, error = null)
@@ -155,15 +162,6 @@ constructor(
                         activeSyncPlayGroupId = activeId,
                         isCreatingGroup = false,
                     )
-                if (fallbackItemId != null && fallbackItemKind != null) {
-                    repository.syncPlaySetNewQueue(listOf(fallbackItemId))
-                    eventsChannel.send(
-                        SyncPlayUiEvent.OpenPlayer(
-                            itemId = fallbackItemId,
-                            itemKind = fallbackItemKind,
-                        ),
-                    )
-                }
             } catch (e: Exception) {
                 Timber.e(e)
                 _state.value =
@@ -208,20 +206,23 @@ constructor(
                     )
 
                 if (queueEvent != null && !isGroupIdle) {
-                    lastOpenedPlaylistItemId = queueEvent.playlistItemId
+                    syncPlayManager.lastOpenedPlaylistItemId = queueEvent.playlistItemId
+                    syncPlayManager.lastOpenedItemId = queueEvent.itemId
                     val targetKind =
                         if (queueEvent.itemId != fallbackItemId) {
                             resolveItemKind(queueEvent.itemId)
                         } else {
                             fallbackItemKind ?: resolveItemKind(queueEvent.itemId)
                         }
-                    eventsChannel.send(
-                        SyncPlayUiEvent.OpenPlayer(
-                            itemId = queueEvent.itemId,
-                            itemKind = targetKind,
-                            startPositionMs = queueEvent.startPositionMs,
-                        ),
-                    )
+                    if (_events.subscriptionCount.value > 0) {
+                        _events.emit(
+                            SyncPlayUiEvent.OpenPlayer(
+                                itemId = queueEvent.itemId,
+                                itemKind = targetKind,
+                                startPositionMs = queueEvent.startPositionMs,
+                            ),
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 Timber.e(e)

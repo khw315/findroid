@@ -89,6 +89,9 @@ class SyncPlayManager(
     private var pingJob: Job? = null
 
     @Volatile var isApplyingRemoteCommand: Boolean = false
+    @Volatile var isPlayerActive: Boolean = false
+    @Volatile var lastOpenedPlaylistItemId: UUID? = null
+    @Volatile var lastOpenedItemId: UUID? = null
     @Volatile private var ignoreLocalEventsUntilMs: Long = 0L
 
     @Volatile private var serverTimeOffsetMs: Long = 0L
@@ -262,6 +265,8 @@ class SyncPlayManager(
 
     fun onLeftGroup() {
         clearAnchor()
+        lastOpenedPlaylistItemId = null
+        lastOpenedItemId = null
         _state.value = SyncPlayState()
         stopListening()
     }

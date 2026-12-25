@@ -161,12 +161,7 @@ fun MovieScreen(
             state = syncPlayState,
             onRefresh = { syncPlayViewModel.refresh() },
             onSilentRefresh = { syncPlayViewModel.refresh(silent = true) },
-            onCreateSyncPlayGroup = {
-                syncPlayViewModel.createSyncPlayGroup(
-                    fallbackItemId = movieId,
-                    fallbackItemKind = BaseItemKind.MOVIE,
-                )
-            },
+            onCreateSyncPlayGroup = { syncPlayViewModel.createSyncPlayGroup() },
             onJoinSyncPlayGroup = { groupId ->
                 syncPlayViewModel.joinSyncPlayGroup(
                     groupId = groupId,
