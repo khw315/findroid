@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,12 +50,15 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyVideoMetadata
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeState
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
+import dev.jdtech.jellyfin.film.presentation.syncplay.SyncPlayUiEvent
+import dev.jdtech.jellyfin.film.presentation.syncplay.SyncPlayViewModel
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
+import dev.jdtech.jellyfin.presentation.film.components.SyncPlaySheet
 import dev.jdtech.jellyfin.presentation.film.components.VideoMetadataBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -72,12 +78,30 @@ fun EpisodeScreen(
     navigateToSeason: (seasonId: UUID) -> Unit,
     viewModel: EpisodeViewModel = hiltViewModel(),
     downloaderViewModel: DownloaderViewModel = hiltViewModel(),
+    syncPlayViewModel: SyncPlayViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val isOfflineMode = LocalOfflineMode.current
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val downloaderState by downloaderViewModel.state.collectAsStateWithLifecycle()
+    val syncPlayState by syncPlayViewModel.state.collectAsStateWithLifecycle()
+    var showSyncPlaySheet by remember { mutableStateOf(false) }
+
+    ObserveAsEvents(syncPlayViewModel.events) { event ->
+        when (event) {
+            is SyncPlayUiEvent.OpenPlayer -> {
+                showSyncPlaySheet = false
+                val intent = Intent(context, PlayerActivity::class.java)
+                intent.putExtra("itemId", event.itemId.toString())
+                intent.putExtra("itemKind", event.itemKind.serialName)
+                intent.putExtra("startFromBeginning", event.startPositionMs == null)
+                intent.putExtra("fromSyncPlayQueue", true)
+                event.startPositionMs?.let { intent.putExtra("startPositionMs", it) }
+                context.startActivity(intent)
+            }
+        }
+    }
 
     LaunchedEffect(true) { viewModel.loadEpisode(episodeId = episodeId) }
 
@@ -121,7 +145,37 @@ fun EpisodeScreen(
             viewModel.onAction(action)
         },
         onDownloaderAction = { action -> downloaderViewModel.onAction(action) },
+        isInSyncPlayGroup = syncPlayState.activeSyncPlayGroupId != null,
+        onSyncPlayClick =
+            if (!isOfflineMode && syncPlayState.canUseSyncPlay) {
+                { showSyncPlaySheet = true }
+            } else {
+                null
+            },
     )
+
+    if (showSyncPlaySheet) {
+        SyncPlaySheet(
+            state = syncPlayState,
+            onRefresh = { syncPlayViewModel.refresh() },
+            onSilentRefresh = { syncPlayViewModel.refresh(silent = true) },
+            onCreateSyncPlayGroup = {
+                syncPlayViewModel.createSyncPlayGroup(
+                    fallbackItemId = episodeId,
+                    fallbackItemKind = BaseItemKind.EPISODE,
+                )
+            },
+            onJoinSyncPlayGroup = { groupId ->
+                syncPlayViewModel.joinSyncPlayGroup(
+                    groupId = groupId,
+                    fallbackItemId = episodeId,
+                    fallbackItemKind = BaseItemKind.EPISODE,
+                )
+            },
+            onLeaveSyncPlayGroup = { syncPlayViewModel.leaveSyncPlayGroup() },
+            onDismissRequest = { showSyncPlaySheet = false },
+        )
+    }
 }
 
 @Composable
@@ -130,6 +184,8 @@ private fun EpisodeScreenLayout(
     downloaderState: DownloaderState,
     onAction: (EpisodeAction) -> Unit,
     onDownloaderAction: (DownloaderAction) -> Unit,
+    isInSyncPlayGroup: Boolean = false,
+    onSyncPlayClick: (() -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -222,6 +278,8 @@ private fun EpisodeScreenLayout(
                     ItemButtonsBar(
                         item = episode,
                         downloaderState = downloaderState,
+                        isInSyncPlayGroup = isInSyncPlayGroup,
+                        onSyncPlayClick = onSyncPlayClick,
                         onPlayClick = { startFromBeginning ->
                             onAction(EpisodeAction.Play(startFromBeginning = startFromBeginning))
                         },

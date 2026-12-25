@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,8 @@ fun HomeHeader(
     onSearchClick: () -> Unit,
     onUserClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isInSyncPlayGroup: Boolean = false,
+    onSyncPlayClick: (() -> Unit)? = null,
 ) {
     val isOfflineMode = LocalOfflineMode.current
 
@@ -123,6 +126,37 @@ fun HomeHeader(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            if (!isOfflineMode && onSyncPlayClick != null) {
+                Surface(
+                    onClick = onSyncPlayClick,
+                    modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                    shape = CircleShape,
+                    color =
+                        if (isInSyncPlayGroup) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_users),
+                            contentDescription = stringResource(CoreR.string.syncplay),
+                            tint =
+                                if (isInSyncPlayGroup) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                        )
                     }
                 }
             }
