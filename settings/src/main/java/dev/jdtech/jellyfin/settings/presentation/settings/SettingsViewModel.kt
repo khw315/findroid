@@ -1,11 +1,13 @@
 package dev.jdtech.jellyfin.settings.presentation.settings
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.settings.R
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.models.PermissionDefinitions
@@ -28,8 +30,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val appPreferences: AppPreferences) :
-    ViewModel() {
+class SettingsViewModel
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val appPreferences: AppPreferences,
+) : ViewModel() {
+    private val hasMultipleStorageLocations: Boolean =
+        context.getExternalFilesDirs(null).filterNotNull().size > 1
     private val _state = MutableStateFlow(SettingsState())
     val state = _state.asStateFlow()
 
@@ -693,25 +701,51 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                 listOf(
                                     PreferenceGroup(
                                         preferences =
-                                            listOf(
-                                                PreferenceSwitch(
-                                                    nameStringResource =
-                                                        R.string.download_mobile_data,
-                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
-                                                    backendPreference =
-                                                        appPreferences.downloadOverMobileData,
-                                                ),
-                                                PreferenceSwitch(
-                                                    nameStringResource = R.string.download_roaming,
-                                                    dependencies =
-                                                        listOf(
+                                            buildList {
+                                                add(
+                                                    PreferenceSwitch(
+                                                        nameStringResource =
+                                                            R.string.download_mobile_data,
+                                                        supportedDeviceTypes =
+                                                            listOf(DeviceType.PHONE),
+                                                        backendPreference =
                                                             appPreferences.downloadOverMobileData,
+                                                    ),
+                                                )
+                                                add(
+                                                    PreferenceSwitch(
+                                                        nameStringResource =
+                                                            R.string.download_roaming,
+                                                        dependencies =
+                                                            listOf(
+                                                                appPreferences
+                                                                    .downloadOverMobileData,
+                                                            ),
+                                                        supportedDeviceTypes =
+                                                            listOf(DeviceType.PHONE),
+                                                        backendPreference =
+                                                            appPreferences.downloadWhenRoaming,
+                                                    ),
+                                                )
+                                                if (hasMultipleStorageLocations) {
+                                                    add(
+                                                        PreferenceSelect(
+                                                            nameStringResource =
+                                                                R.string.download_storage_location,
+                                                            supportedDeviceTypes =
+                                                                listOf(DeviceType.PHONE),
+                                                            backendPreference =
+                                                                appPreferences
+                                                                    .downloadStorageLocation,
+                                                            options =
+                                                                R.array.download_storage_locations,
+                                                            optionValues =
+                                                                R.array
+                                                                    .download_storage_location_values,
                                                         ),
-                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
-                                                    backendPreference =
-                                                        appPreferences.downloadWhenRoaming,
-                                                ),
-                                            ),
+                                                    )
+                                                }
+                                            },
                                     ),
                                 ),
                         ),
