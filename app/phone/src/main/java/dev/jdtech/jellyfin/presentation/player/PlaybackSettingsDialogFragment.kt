@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.DialogFragment
+import androidx.media3.common.C
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.player.local.R
@@ -117,6 +118,16 @@ class PlaybackSettingsDialogFragment(private val viewModel: PlayerViewModel) : D
                 QualitySelectionDialogFragment(viewModel)
                     .show(parentFragmentManager, "qualityselectiondialog")
             }
+        }
+
+        val audioLabel = viewModel.getCurrentAudioTrackLabel(getString(R.string.none))
+        addSettingRow(
+            iconRes = CoreR.drawable.ic_speaker,
+            title = getString(R.string.audio_track),
+            subtitle = audioLabel,
+        ) {
+            TrackSelectionDialogFragment(C.TRACK_TYPE_AUDIO, viewModel)
+                .show(parentFragmentManager, "trackselectiondialog")
         }
 
         val speedText =

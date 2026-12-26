@@ -40,12 +40,14 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -89,6 +91,7 @@ constructor(
         val currentChapters: List<PlayerChapter>,
         val fileLoaded: Boolean,
         val isRemoteStream: Boolean = true,
+        val sleepTimerState: SleepTimerState = SleepTimerState.Off,
     )
 
     private var items: MutableList<PlayerItem> = mutableListOf()
@@ -121,6 +124,7 @@ constructor(
 
     private var pendingSubtitleSelection: SubtitleSelection? = null
     private var isSwitchingQuality: Boolean = false
+    private var sleepTimerJob: Job? = null
 
     var isInPictureInPictureMode: Boolean = false
 
@@ -194,6 +198,13 @@ constructor(
 
                 else -> throw RuntimeException("$playerBackend is not a valid player backend")
             }
+
+        playbackSpeed =
+            appPreferences.getValue(appPreferences.playerDefaultPlaybackSpeed)?.toFloatOrNull()
+                ?: 1f
+        if (playbackSpeed != 1f) {
+            player.setPlaybackSpeed(playbackSpeed)
+        }
     }
 
     fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
@@ -301,7 +312,12 @@ constructor(
             }
         }
 
-        _uiState.update { it.copy(currentTrickplay = null) }
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+
+        _uiState.update {
+            it.copy(currentTrickplay = null, sleepTimerState = SleepTimerState.Off)
+        }
         playWhenReady = false
         playbackPosition = 0L
         currentMediaItemIndex = 0
@@ -513,8 +529,13 @@ constructor(
                 } catch (e: Exception) {
                     Timber.e(e)
                 }
-                player.seekToNextMediaItem()
-                player.play()
+                if (_uiState.value.sleepTimerState is SleepTimerState.EndOfMedia) {
+                    cancelSleepTimer()
+                    eventsChannel.trySend(PlayerEvents.NavigateBack)
+                } else {
+                    player.seekToNextMediaItem()
+                    player.play()
+                }
             }
         }
     }
@@ -687,6 +708,67 @@ constructor(
     fun selectSpeed(speed: Float) {
         player.setPlaybackSpeed(speed)
         playbackSpeed = speed
+    }
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        sleepTimerJob?.cancel()
+        val durationMs = minutes * 60_000L
+        _uiState.update {
+            it.copy(
+                sleepTimerState =
+                    SleepTimerState.Countdown(selectedMinutes = minutes, remainingMs = durationMs),
+            )
+        }
+        sleepTimerJob = viewModelScope.launch {
+            val endTimeMs = System.currentTimeMillis() + durationMs
+            while (isActive) {
+                val remainingMs = (endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                if (remainingMs <= 0L) {
+                    player.pause()
+                    _uiState.update { it.copy(sleepTimerState = SleepTimerState.Off) }
+                    eventsChannel.trySend(PlayerEvents.SleepTimerCountdownFinished)
+                    break
+                }
+                _uiState.update {
+                    it.copy(
+                        sleepTimerState =
+                            SleepTimerState.Countdown(
+                                selectedMinutes = minutes,
+                                remainingMs = remainingMs,
+                            ),
+                    )
+                }
+                delay(1000L)
+            }
+        }
+    }
+
+    fun setSleepTimerEndOfMedia() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _uiState.update { it.copy(sleepTimerState = SleepTimerState.EndOfMedia) }
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _uiState.update { it.copy(sleepTimerState = SleepTimerState.Off) }
+    }
+
+    fun getCurrentAudioTrackLabel(defaultLabel: String): String {
+        val selectedGroup =
+            player.currentTracks.groups.firstOrNull {
+                it.type == C.TRACK_TYPE_AUDIO && it.isSupported && it.isSelected
+            } ?: return defaultLabel
+        val format = selectedGroup.mediaTrackGroup.getFormat(0)
+        return listOfNotNull(
+                format.label?.takeIf { it.isNotBlank() },
+                format.language
+                    ?.takeIf { it.isNotBlank() && !it.equals(format.label, ignoreCase = true) }
+                    ?.let { java.util.Locale.forLanguageTag(it).displayLanguage.ifBlank { it } },
+            )
+            .joinToString(" • ")
+            .ifBlank { defaultLabel }
     }
 
     fun getAvailableQualityOptions(autoLabel: String): List<QualityOption> {
@@ -1050,6 +1132,16 @@ sealed interface PlayerEvents {
     data object NavigateBack : PlayerEvents
 
     data class IsPlayingChanged(val isPlaying: Boolean) : PlayerEvents
+
+    data object SleepTimerCountdownFinished : PlayerEvents
+}
+
+sealed interface SleepTimerState {
+    data object Off : SleepTimerState
+
+    data class Countdown(val selectedMinutes: Int, val remainingMs: Long) : SleepTimerState
+
+    data object EndOfMedia : SleepTimerState
 }
 
 data class QualityOption(val label: String, val bitrate: Int, val maxHeight: Int? = null)

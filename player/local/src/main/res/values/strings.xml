@@ -7,6 +7,17 @@
     <string name="playback_settings">Playback settings</string>
     <string name="quality">Quality</string>
     <string name="playback_speed">Playback speed</string>
+    <string name="audio_track">Audio</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes">%1$d minutes</string>
+    <string name="sleep_timer_end_of_video">End of current video</string>
+    <string name="sleep_timer_remaining">%1$d min left</string>
+    <string name="sleep_timer_ended_title">Sleep timer ended</string>
+    <string name="sleep_timer_ended_message">Closing player in %1$d seconds…</string>
+    <string name="sleep_timer_stay">Stay</string>
+    <string name="sleep_timer_extend_30">+30 min</string>
+    <string name="sleep_timer_exit_now">Exit now</string>
     <string name="select_a_version">"Select a version"</string>
     <string name="external">External</string>
     <string name="none">None</string>

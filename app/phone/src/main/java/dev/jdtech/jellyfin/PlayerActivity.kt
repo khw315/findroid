@@ -5,6 +5,7 @@ import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
@@ -37,7 +38,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
+import dev.jdtech.jellyfin.player.local.presentation.SleepTimerState
 import dev.jdtech.jellyfin.presentation.player.PlaybackSettingsDialogFragment
+import dev.jdtech.jellyfin.presentation.player.SleepTimerDialogFragment
+import dev.jdtech.jellyfin.presentation.player.SleepTimerEndedDialogFragment
 import dev.jdtech.jellyfin.presentation.player.TrackSelectionDialogFragment
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.PlayerGestureHelper
@@ -131,7 +135,7 @@ class PlayerActivity : BasePlayerActivity() {
 
         val videoNameTextView = binding.playerView.findViewById<TextView>(R.id.video_name)
 
-        val audioButton = binding.playerView.findViewById<ImageButton>(R.id.btn_audio_track)
+        val sleepTimerButton = binding.playerView.findViewById<ImageButton>(R.id.btn_sleep_timer)
         val subtitleButton = binding.playerView.findViewById<ImageButton>(R.id.btn_subtitle)
         val settingsButton = binding.playerView.findViewById<ImageButton>(R.id.btn_settings)
         skipSegmentButton = binding.playerView.findViewById(R.id.btn_skip_segment)
@@ -197,10 +201,23 @@ class PlayerActivity : BasePlayerActivity() {
                                 playerControlView.setExtraAdGroupMarkers(null, null)
                             }
 
+                            // Sleep timer indicator
+                            val sleepTimerTint =
+                                if (sleepTimerState is SleepTimerState.Off) {
+                                    Color.WHITE
+                                } else {
+                                    com.google.android.material.color.MaterialColors.getColor(
+                                        sleepTimerButton,
+                                        androidx.appcompat.R.attr.colorPrimary,
+                                        Color.CYAN,
+                                    )
+                                }
+                            sleepTimerButton.imageTintList = ColorStateList.valueOf(sleepTimerTint)
+
                             // File Loaded
                             if (fileLoaded) {
-                                audioButton.isEnabled = true
-                                audioButton.imageAlpha = 255
+                                sleepTimerButton.isEnabled = true
+                                sleepTimerButton.imageAlpha = 255
                                 lockButton.isEnabled = true
                                 lockButton.imageAlpha = 255
                                 subtitleButton.isEnabled = true
@@ -218,6 +235,23 @@ class PlayerActivity : BasePlayerActivity() {
                     viewModel.eventsChannelFlow.collect { event ->
                         when (event) {
                             is PlayerEvents.NavigateBack -> finishPlayback()
+                            is PlayerEvents.SleepTimerCountdownFinished -> {
+                                if (
+                                    supportFragmentManager.findFragmentByTag(
+                                        "sleeptimerendeddialog",
+                                    ) == null
+                                ) {
+                                    SleepTimerEndedDialogFragment(
+                                            onStay = { viewModel.player.play() },
+                                            onExtend30Min = {
+                                                viewModel.setSleepTimerMinutes(30)
+                                                viewModel.player.play()
+                                            },
+                                            onExit = { finishPlayback() },
+                                        )
+                                        .show(supportFragmentManager, "sleeptimerendeddialog")
+                                }
+                            }
                             is PlayerEvents.IsPlayingChanged -> {
                                 if (event.isPlaying) {
                                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -258,8 +292,8 @@ class PlayerActivity : BasePlayerActivity() {
             }
         }
 
-        audioButton.isEnabled = false
-        audioButton.imageAlpha = 75
+        sleepTimerButton.isEnabled = false
+        sleepTimerButton.imageAlpha = 75
 
         lockButton.isEnabled = false
         lockButton.imageAlpha = 75
@@ -279,9 +313,8 @@ class PlayerActivity : BasePlayerActivity() {
             pipSpace.isVisible = false
         }
 
-        audioButton.setOnClickListener {
-            TrackSelectionDialogFragment(C.TRACK_TYPE_AUDIO, viewModel)
-                .show(supportFragmentManager, "trackselectiondialog")
+        sleepTimerButton.setOnClickListener {
+            SleepTimerDialogFragment(viewModel).show(supportFragmentManager, "sleeptimerdialog")
         }
 
         val exoPlayerControlView = findViewById<FrameLayout>(R.id.player_controls)
