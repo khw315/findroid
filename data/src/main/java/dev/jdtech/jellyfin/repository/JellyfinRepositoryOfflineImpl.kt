@@ -23,17 +23,14 @@ import dev.jdtech.jellyfin.models.toFindroidShow
 import dev.jdtech.jellyfin.models.toFindroidSource
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
-import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.GroupInfoDto
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.PublicSystemInfo
-import org.jellyfin.sdk.model.api.SyncPlayUserAccessType
 import org.jellyfin.sdk.model.api.UserConfiguration
 
 class JellyfinRepositoryOfflineImpl(
@@ -214,46 +211,6 @@ class JellyfinRepositoryOfflineImpl(
     override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String {
         TODO("Not yet implemented")
     }
-
-    override suspend fun getSyncPlayAccess(): SyncPlayUserAccessType = SyncPlayUserAccessType.NONE
-
-    override suspend fun getSyncPlayGroups(): List<GroupInfoDto> = emptyList()
-
-    override suspend fun createSyncPlayGroup(groupName: String): GroupInfoDto? = null
-
-    override suspend fun joinSyncPlayGroup(groupId: UUID) = Unit
-
-    override suspend fun leaveSyncPlayGroup() = Unit
-
-    override suspend fun syncPlayPause() = Unit
-
-    override suspend fun syncPlayUnpause() = Unit
-
-    override suspend fun syncPlaySeek(positionTicks: Long) = Unit
-
-    override suspend fun syncPlayStop() = Unit
-
-    override suspend fun syncPlayReady(
-        `when`: LocalDateTime,
-        positionTicks: Long,
-        isPlaying: Boolean,
-        playlistItemId: UUID,
-    ) = Unit
-
-    override suspend fun syncPlayBuffering(
-        `when`: LocalDateTime,
-        positionTicks: Long,
-        isPlaying: Boolean,
-        playlistItemId: UUID,
-    ) = Unit
-
-    override suspend fun syncPlayPing(pingMs: Long) = Unit
-
-    override suspend fun syncPlaySetNewQueue(
-        playingQueue: List<UUID>,
-        playingItemPosition: Int,
-        startPositionTicks: Long,
-    ) = Unit
 
     override suspend fun getSegments(itemId: UUID): List<FindroidSegment> =
         withContext(Dispatchers.IO) { database.getSegments(itemId).map { it.toFindroidSegment() } }

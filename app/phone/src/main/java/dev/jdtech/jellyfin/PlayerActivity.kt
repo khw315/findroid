@@ -153,7 +153,7 @@ class PlayerActivity : BasePlayerActivity() {
             viewModel.resyncSyncPlay()
             android.widget.Toast.makeText(
                     this,
-                    dev.jdtech.jellyfin.core.R.string.syncplay_resyncing,
+                    dev.jdtech.jellyfin.film.R.string.syncplay_resyncing,
                     android.widget.Toast.LENGTH_SHORT,
                 )
                 .show()

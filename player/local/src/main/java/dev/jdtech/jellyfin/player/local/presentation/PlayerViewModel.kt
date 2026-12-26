@@ -249,7 +249,7 @@ constructor(
                         syncPlayManager.state.value.currentItemId != startItem.itemId
                 ) {
                     try {
-                        repository.syncPlaySetNewQueue(
+                        syncPlayManager.setNewQueue(
                             playingQueue = listOf(startItem.itemId),
                             startPositionTicks = startPosition.coerceAtLeast(0L).times(10_000L),
                         )

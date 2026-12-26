@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.syncplay.SyncPlayEvent
 import dev.jdtech.jellyfin.syncplay.SyncPlayManager
+import dev.jdtech.jellyfin.syncplay.SyncPlayRepository
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -56,6 +57,7 @@ class SyncPlayViewModel
 @Inject
 constructor(
     private val repository: JellyfinRepository,
+    private val syncPlayRepository: SyncPlayRepository,
     private val syncPlayManager: SyncPlayManager,
 ) : ViewModel() {
     private val _state =
@@ -113,7 +115,7 @@ constructor(
     }
 
     private suspend fun loadSyncPlayAccess() {
-        val access = repository.getSyncPlayAccess()
+        val access = syncPlayRepository.getSyncPlayAccess()
         _state.value = _state.value.copy(syncPlayAccess = access)
     }
 
@@ -129,7 +131,7 @@ constructor(
                     loadSyncPlayAccess()
                 }
                 val activeId = syncPlayManager.state.value.groupId
-                val groups = sortGroups(repository.getSyncPlayGroups(), activeId)
+                val groups = sortGroups(syncPlayRepository.getSyncPlayGroups(), activeId)
                 _state.value =
                     _state.value.copy(
                         syncPlayGroups = groups,
@@ -150,9 +152,9 @@ constructor(
             try {
                 syncPlayManager.syncServerClock(samples = 2)
                 syncPlayManager.startListening()
-                val createdGroup = repository.createSyncPlayGroup()
+                val createdGroup = syncPlayRepository.createSyncPlayGroup()
                 val activeId = createdGroup?.groupId
-                val groups = sortGroups(repository.getSyncPlayGroups(), activeId)
+                val groups = sortGroups(syncPlayRepository.getSyncPlayGroups(), activeId)
                 if (activeId != null) {
                     syncPlayManager.onJoinedGroup(activeId)
                 }
@@ -190,11 +192,11 @@ constructor(
                     }
                 }
 
-                repository.joinSyncPlayGroup(groupId)
+                syncPlayRepository.joinSyncPlayGroup(groupId)
                 syncPlayManager.onJoinedGroup(groupId)
 
                 val queueEvent = queueDeferred.await()
-                val groups = sortGroups(repository.getSyncPlayGroups(), groupId)
+                val groups = sortGroups(syncPlayRepository.getSyncPlayGroups(), groupId)
                 val joinedGroup = groups.firstOrNull { it.groupId == groupId }
                 val isGroupIdle = joinedGroup?.state == GroupStateType.IDLE
 
@@ -242,7 +244,7 @@ constructor(
                     syncPlayGroups = sortGroups(_state.value.syncPlayGroups, null),
                 )
             try {
-                repository.leaveSyncPlayGroup()
+                syncPlayRepository.leaveSyncPlayGroup()
                 refresh(silent = true)
             } catch (e: Exception) {
                 Timber.e(e)

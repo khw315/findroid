@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.presentation.syncplay.SyncPlayUiState
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.UUID
@@ -60,7 +61,7 @@ fun SyncPlaySheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacings.default),
         ) {
             Text(
-                text = stringResource(CoreR.string.syncplay),
+                text = stringResource(FilmR.string.syncplay),
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
@@ -93,7 +94,7 @@ fun SyncPlaySheet(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                     Text(
-                        text = stringResource(CoreR.string.syncplay_no_groups),
+                        text = stringResource(FilmR.string.syncplay_no_groups),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                     )
@@ -101,9 +102,9 @@ fun SyncPlaySheet(
                         text =
                             stringResource(
                                 if (state.canCreateGroup) {
-                                    CoreR.string.syncplay_no_groups_hint
+                                    FilmR.string.syncplay_no_groups_hint
                                 } else {
-                                    CoreR.string.syncplay_no_groups_join_only_hint
+                                    FilmR.string.syncplay_no_groups_join_only_hint
                                 },
                             ),
                         style = MaterialTheme.typography.bodyMedium,
@@ -123,9 +124,9 @@ fun SyncPlaySheet(
                         text =
                             stringResource(
                                 if (state.isCreatingGroup) {
-                                    CoreR.string.syncplay_creating
+                                    FilmR.string.syncplay_creating
                                 } else {
-                                    CoreR.string.create_syncplay_group
+                                    FilmR.string.create_syncplay_group
                                 },
                             ),
                     )
@@ -145,13 +146,13 @@ fun SyncPlaySheet(
                         val stateLabel =
                             when (group.state) {
                                 GroupStateType.PLAYING ->
-                                    stringResource(CoreR.string.syncplay_state_playing)
+                                    stringResource(FilmR.string.syncplay_state_playing)
                                 GroupStateType.PAUSED ->
-                                    stringResource(CoreR.string.syncplay_state_paused)
+                                    stringResource(FilmR.string.syncplay_state_paused)
                                 GroupStateType.WAITING ->
-                                    stringResource(CoreR.string.syncplay_state_waiting)
+                                    stringResource(FilmR.string.syncplay_state_waiting)
                                 GroupStateType.IDLE ->
-                                    stringResource(CoreR.string.syncplay_state_idle)
+                                    stringResource(FilmR.string.syncplay_state_idle)
                             }
                         val subtitle =
                             listOfNotNull(
@@ -205,7 +206,7 @@ fun SyncPlaySheet(
                                 }
                                 if (isJoined) {
                                     OutlinedButton(onClick = onLeaveSyncPlayGroup) {
-                                        Text(stringResource(CoreR.string.leave_group))
+                                        Text(stringResource(FilmR.string.leave_group))
                                     }
                                 } else {
                                     Button(
@@ -217,9 +218,9 @@ fun SyncPlaySheet(
                                             text =
                                                 stringResource(
                                                     if (isJoiningThis) {
-                                                        CoreR.string.syncplay_joining
+                                                        FilmR.string.syncplay_joining
                                                     } else {
-                                                        CoreR.string.join_group
+                                                        FilmR.string.join_group
                                                     },
                                                 ),
                                         )

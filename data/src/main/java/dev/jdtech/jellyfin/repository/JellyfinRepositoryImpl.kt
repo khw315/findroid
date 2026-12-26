@@ -28,40 +28,30 @@ import dev.jdtech.jellyfin.models.toFindroidShow
 import dev.jdtech.jellyfin.models.toFindroidSource
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
-import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.BufferRequestDto
 import org.jellyfin.sdk.model.api.DeviceOptionsDto
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.GeneralCommandType
-import org.jellyfin.sdk.model.api.GroupInfoDto
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.JoinGroupRequestDto
 import org.jellyfin.sdk.model.api.MediaType
-import org.jellyfin.sdk.model.api.NewGroupRequestDto
-import org.jellyfin.sdk.model.api.PingRequestDto
 import org.jellyfin.sdk.model.api.PlayMethod
-import org.jellyfin.sdk.model.api.PlayRequestDto
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackOrder
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.PublicSystemInfo
-import org.jellyfin.sdk.model.api.ReadyRequestDto
 import org.jellyfin.sdk.model.api.RepeatMode
-import org.jellyfin.sdk.model.api.SeekRequestDto
 import org.jellyfin.sdk.model.api.SortOrder as ItemSortOrder
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.SubtitleProfile
-import org.jellyfin.sdk.model.api.SyncPlayUserAccessType
 import org.jellyfin.sdk.model.api.UserConfiguration
 import timber.log.Timber
 
@@ -361,121 +351,6 @@ class JellyfinRepositoryImpl(
                 ""
             }
         }
-
-    override suspend fun getSyncPlayAccess(): SyncPlayUserAccessType =
-        withContext(Dispatchers.IO) {
-            try {
-                jellyfinApi.userApi.getCurrentUser().content.policy?.syncPlayAccess
-                    ?: SyncPlayUserAccessType.NONE
-            } catch (_: Exception) {
-                SyncPlayUserAccessType.NONE
-            }
-        }
-
-    override suspend fun getSyncPlayGroups(): List<GroupInfoDto> =
-        withContext(Dispatchers.IO) { jellyfinApi.syncPlayApi.syncPlayGetGroups().content }
-
-    override suspend fun createSyncPlayGroup(groupName: String): GroupInfoDto =
-        withContext(Dispatchers.IO) {
-            val resolvedName = groupName.ifBlank {
-                val userName =
-                    try {
-                        jellyfinApi.userApi.getCurrentUser().content.name
-                    } catch (_: Exception) {
-                        null
-                    }
-                if (!userName.isNullOrBlank()) "$userName's group" else "SyncPlay group"
-            }
-            jellyfinApi.syncPlayApi
-                .syncPlayCreateGroup(NewGroupRequestDto(groupName = resolvedName))
-                .content
-        }
-
-    override suspend fun joinSyncPlayGroup(groupId: UUID) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlayJoinGroup(JoinGroupRequestDto(groupId = groupId))
-        }
-    }
-
-    override suspend fun leaveSyncPlayGroup() {
-        withContext(Dispatchers.IO) { jellyfinApi.syncPlayApi.syncPlayLeaveGroup() }
-    }
-
-    override suspend fun syncPlayPause() {
-        withContext(Dispatchers.IO) { jellyfinApi.syncPlayApi.syncPlayPause() }
-    }
-
-    override suspend fun syncPlayUnpause() {
-        withContext(Dispatchers.IO) { jellyfinApi.syncPlayApi.syncPlayUnpause() }
-    }
-
-    override suspend fun syncPlaySeek(positionTicks: Long) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlaySeek(SeekRequestDto(positionTicks = positionTicks))
-        }
-    }
-
-    override suspend fun syncPlayStop() {
-        withContext(Dispatchers.IO) { jellyfinApi.syncPlayApi.syncPlayStop() }
-    }
-
-    override suspend fun syncPlayReady(
-        `when`: LocalDateTime,
-        positionTicks: Long,
-        isPlaying: Boolean,
-        playlistItemId: UUID,
-    ) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlayReady(
-                ReadyRequestDto(
-                    `when` = `when`,
-                    positionTicks = positionTicks,
-                    isPlaying = isPlaying,
-                    playlistItemId = playlistItemId,
-                ),
-            )
-        }
-    }
-
-    override suspend fun syncPlayBuffering(
-        `when`: LocalDateTime,
-        positionTicks: Long,
-        isPlaying: Boolean,
-        playlistItemId: UUID,
-    ) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlayBuffering(
-                BufferRequestDto(
-                    `when` = `when`,
-                    positionTicks = positionTicks,
-                    isPlaying = isPlaying,
-                    playlistItemId = playlistItemId,
-                ),
-            )
-        }
-    }
-
-    override suspend fun syncPlayPing(pingMs: Long) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlayPing(PingRequestDto(ping = pingMs))
-        }
-    }
-
-    override suspend fun syncPlaySetNewQueue(
-        playingQueue: List<UUID>,
-        playingItemPosition: Int,
-        startPositionTicks: Long,
-    ) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.syncPlayApi.syncPlaySetNewQueue(
-                PlayRequestDto(
-                    playingQueue = playingQueue,
-                    playingItemPosition = playingItemPosition,
-                    startPositionTicks = startPositionTicks,
-                ),
-            )
-        }
-    }
 
     override suspend fun getSegments(itemId: UUID): List<FindroidSegment> =
         withContext(Dispatchers.IO) {
