@@ -109,12 +109,4 @@
     <string name="download_paused">Paused</string>
     <string name="download_downloading">Downloading…</string>
     <string name="download_failed">Failed to download</string>
-    <string name="cast">Cast</string>
-    <string name="cast_play_on_device">Play on device</string>
-    <string name="cast_casting">Casting…</string>
-    <string name="cast_no_remote_sessions">No devices found</string>
-    <string name="cast_no_remote_sessions_hint">Open Jellyfin on another device signed in with your account to cast.</string>
-    <string name="cast_pause">Pause</string>
-    <string name="cast_resume">Resume</string>
-    <string name="cast_stop">Stop</string>
 </resources>

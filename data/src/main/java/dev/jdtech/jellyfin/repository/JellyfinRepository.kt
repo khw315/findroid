@@ -17,9 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PublicSystemInfo
-import org.jellyfin.sdk.model.api.SessionInfoDto
 import org.jellyfin.sdk.model.api.UserConfiguration
 
 interface JellyfinRepository {
@@ -121,19 +119,4 @@ interface JellyfinRepository {
     suspend fun getDownloads(): List<FindroidItem>
 
     fun getUserId(): UUID
-
-    suspend fun getRemoteSessions(onlyCurrentUser: Boolean = true): List<SessionInfoDto>
-
-    suspend fun sendPlayToSession(
-        sessionId: String,
-        itemIds: List<UUID>,
-        startPositionTicks: Long? = null,
-        mediaSourceId: String? = null,
-    )
-
-    suspend fun sendPlaystateCommand(
-        sessionId: String,
-        command: PlaystateCommand,
-        seekPositionTicks: Long? = null,
-    )
 }
