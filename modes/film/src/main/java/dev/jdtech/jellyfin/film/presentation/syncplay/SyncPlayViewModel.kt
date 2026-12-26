@@ -70,9 +70,13 @@ constructor(
     val events = _events.asSharedFlow()
 
     private var isJoiningGroup: Boolean = false
+    private var hasLoadedGroupsOnce: Boolean = false
 
     init {
-        viewModelScope.launch { loadSyncPlayAccess() }
+        viewModelScope.launch {
+            loadSyncPlayAccess()
+            refresh(silent = true)
+        }
         viewModelScope.launch {
             syncPlayManager.state.collect { syncState ->
                 _state.value =
@@ -121,7 +125,7 @@ constructor(
 
     fun refresh(silent: Boolean = false) {
         viewModelScope.launch {
-            if (!silent) {
+            if (!silent && !hasLoadedGroupsOnce) {
                 _state.value = _state.value.copy(isLoading = true, error = null)
             } else {
                 _state.value = _state.value.copy(error = null)
@@ -132,6 +136,7 @@ constructor(
                 }
                 val activeId = syncPlayManager.state.value.groupId
                 val groups = sortGroups(syncPlayRepository.getSyncPlayGroups(), activeId)
+                hasLoadedGroupsOnce = true
                 _state.value =
                     _state.value.copy(
                         syncPlayGroups = groups,
