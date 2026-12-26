@@ -41,17 +41,14 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
-import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackOrder
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
-import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import org.jellyfin.sdk.model.api.RepeatMode
-import org.jellyfin.sdk.model.api.SessionInfoDto
 import org.jellyfin.sdk.model.api.SortOrder as ItemSortOrder
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.SubtitleProfile
@@ -577,51 +574,5 @@ class JellyfinRepositoryImpl(
 
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
-    }
-
-    override suspend fun getRemoteSessions(onlyCurrentUser: Boolean): List<SessionInfoDto> =
-        withContext(Dispatchers.IO) {
-            val currentDeviceId = jellyfinApi.jellyfin.deviceInfo?.id
-            val currentUserId = jellyfinApi.userId
-            jellyfinApi.sessionApi
-                .getSessions(controllableByUserId = currentUserId)
-                .content
-                .filter { session ->
-                    session.supportsRemoteControl &&
-                        session.deviceId != currentDeviceId &&
-                        (!onlyCurrentUser || session.userId == currentUserId)
-                }
-        }
-
-    override suspend fun sendPlayToSession(
-        sessionId: String,
-        itemIds: List<UUID>,
-        startPositionTicks: Long?,
-        mediaSourceId: String?,
-    ) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.sessionApi.play(
-                sessionId = sessionId,
-                playCommand = PlayCommand.PLAY_NOW,
-                itemIds = itemIds,
-                startPositionTicks = startPositionTicks,
-                mediaSourceId = mediaSourceId,
-            )
-        }
-    }
-
-    override suspend fun sendPlaystateCommand(
-        sessionId: String,
-        command: PlaystateCommand,
-        seekPositionTicks: Long?,
-    ) {
-        withContext(Dispatchers.IO) {
-            jellyfinApi.sessionApi.sendPlaystateCommand(
-                sessionId = sessionId,
-                command = command,
-                seekPositionTicks = seekPositionTicks,
-                controllingUserId = jellyfinApi.userId?.toString(),
-            )
-        }
     }
 }

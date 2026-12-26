@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -186,7 +187,7 @@ fun ItemButtonsBar(
                     FilledTonalIconButton(onClick = onCastClick) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_cast),
-                            contentDescription = stringResource(CoreR.string.cast),
+                            contentDescription = stringResource(FilmR.string.cast),
                         )
                     }
                 }

@@ -30,9 +30,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
-import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PublicSystemInfo
-import org.jellyfin.sdk.model.api.SessionInfoDto
 import org.jellyfin.sdk.model.api.UserConfiguration
 
 class JellyfinRepositoryOfflineImpl(
@@ -328,20 +326,4 @@ class JellyfinRepositoryOfflineImpl(
     override fun getUserId(): UUID {
         return jellyfinApi.userId!!
     }
-
-    override suspend fun getRemoteSessions(onlyCurrentUser: Boolean): List<SessionInfoDto> =
-        emptyList()
-
-    override suspend fun sendPlayToSession(
-        sessionId: String,
-        itemIds: List<UUID>,
-        startPositionTicks: Long?,
-        mediaSourceId: String?,
-    ) = Unit
-
-    override suspend fun sendPlaystateCommand(
-        sessionId: String,
-        command: PlaystateCommand,
-        seekPositionTicks: Long?,
-    ) = Unit
 }

@@ -3,7 +3,7 @@ package dev.jdtech.jellyfin.film.presentation.cast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.film.data.CastRepository
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -22,7 +22,7 @@ data class CastState(
 )
 
 @HiltViewModel
-class CastViewModel @Inject constructor(private val repository: JellyfinRepository) : ViewModel() {
+class CastViewModel @Inject constructor(private val repository: CastRepository) : ViewModel() {
     private val _state = MutableStateFlow(CastState())
     val state = _state.asStateFlow()
 

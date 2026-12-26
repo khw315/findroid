@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.presentation.cast.CastState
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import java.util.UUID
@@ -60,7 +61,7 @@ fun CastSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacings.default),
         ) {
             Text(
-                text = stringResource(CoreR.string.cast),
+                text = stringResource(FilmR.string.cast),
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
@@ -93,12 +94,12 @@ fun CastSheet(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                     Text(
-                        text = stringResource(CoreR.string.cast_no_remote_sessions),
+                        text = stringResource(FilmR.string.cast_no_remote_sessions),
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(CoreR.string.cast_no_remote_sessions_hint),
+                        text = stringResource(FilmR.string.cast_no_remote_sessions_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -148,9 +149,9 @@ fun CastSheet(
                                                 text =
                                                     stringResource(
                                                         if (isCasting) {
-                                                            CoreR.string.cast_casting
+                                                            FilmR.string.cast_casting
                                                         } else {
-                                                            CoreR.string.cast_play_on_device
+                                                            FilmR.string.cast_play_on_device
                                                         },
                                                     ),
                                             )
@@ -182,9 +183,9 @@ fun CastSheet(
                                                 contentDescription =
                                                     stringResource(
                                                         if (isPaused) {
-                                                            CoreR.string.cast_resume
+                                                            FilmR.string.cast_resume
                                                         } else {
-                                                            CoreR.string.cast_pause
+                                                            FilmR.string.cast_pause
                                                         },
                                                     ),
                                             )
@@ -197,7 +198,7 @@ fun CastSheet(
                                             Icon(
                                                 painter = painterResource(CoreR.drawable.ic_x),
                                                 contentDescription =
-                                                    stringResource(CoreR.string.cast_stop),
+                                                    stringResource(FilmR.string.cast_stop),
                                             )
                                         }
                                     }
