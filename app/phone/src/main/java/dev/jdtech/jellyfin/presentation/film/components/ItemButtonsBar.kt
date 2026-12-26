@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -52,6 +53,13 @@ fun ItemButtonsBar(
     modifier: Modifier = Modifier,
     downloaderState: DownloaderState? = null,
     canPlay: Boolean = true,
+    isDownloadedOverride: Boolean? = null,
+    canDownloadOverride: Boolean? = null,
+    downloadStatusText: String? = null,
+    cancelDownloadMessage: String? = null,
+    deleteDownloadMessage: String? = null,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
@@ -154,18 +162,50 @@ fun ItemButtonsBar(
                     }
                 }
                 if (downloaderState != null && !downloaderState.isDownloading) {
-                    if (item.isDownloaded()) {
+                    val isItemDownloaded = isDownloadedOverride ?: item.isDownloaded()
+                    val canItemDownload = canDownloadOverride ?: item.canDownload
+                    if (isItemDownloaded) {
                         FilledTonalIconButton(onClick = { deleteDownloadDialogOpen = true }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_trash),
                                 contentDescription = null,
                             )
                         }
-                    } else if (item.canDownload) {
+                    } else if (canItemDownload) {
                         FilledTonalIconButton(
                             onClick = {
                                 storageLocations = context.getExternalFilesDirs(null)
-                                if (storageLocations.size > 1) {
+                                val resolvedIndex =
+                                    when (defaultStorageLocation) {
+                                        "internal" ->
+                                            if (
+                                                storageLocations.isNotEmpty() &&
+                                                    storageLocations[0] != null &&
+                                                    Environment.getExternalStorageState(
+                                                        storageLocations[0],
+                                                    ) == Environment.MEDIA_MOUNTED
+                                            ) {
+                                                0
+                                            } else {
+                                                null
+                                            }
+                                        "external" ->
+                                            storageLocations
+                                                .indexOfFirst { dir ->
+                                                    dir != null &&
+                                                        Environment.isExternalStorageRemovable(
+                                                            dir,
+                                                        ) &&
+                                                        Environment.getExternalStorageState(dir) ==
+                                                            Environment.MEDIA_MOUNTED
+                                                }
+                                                .takeIf { it >= 0 }
+                                        else -> null
+                                    }
+                                if (resolvedIndex != null) {
+                                    selectedStorageIndex = resolvedIndex
+                                    onDownloadClick(selectedStorageIndex)
+                                } else if (storageLocations.size > 1) {
                                     storageSelectionDialogOpen = true
                                 } else {
                                     selectedStorageIndex = 0
@@ -188,6 +228,7 @@ fun ItemButtonsBar(
                             state = downloaderState,
                             onCancelClick = { cancelDownloadDialogOpen = true },
                             onRetryClick = { onDownloadClick(selectedStorageIndex) },
+                            statusTextOverride = downloadStatusText,
                         )
                         Spacer(Modifier.height(MaterialTheme.spacings.small))
                     }
@@ -215,6 +256,19 @@ fun ItemButtonsBar(
                     storageSelectionDialogOpen = false
                 },
                 onDismiss = { storageSelectionDialogOpen = false },
+                onRememberChoice =
+                    onRememberStorageLocation?.let { rememberCallback ->
+                        { storageIndex ->
+                            val dir = storageLocations.getOrNull(storageIndex)
+                            val prefValue =
+                                if (dir != null && Environment.isExternalStorageRemovable(dir)) {
+                                    "external"
+                                } else {
+                                    "internal"
+                                }
+                            rememberCallback(prefValue)
+                        }
+                    },
             )
         }
         if (cancelDownloadDialogOpen) {
@@ -224,6 +278,8 @@ fun ItemButtonsBar(
                     cancelDownloadDialogOpen = false
                 },
                 onDismiss = { cancelDownloadDialogOpen = false },
+                message =
+                    cancelDownloadMessage ?: stringResource(CoreR.string.cancel_download_message),
             )
         }
         if (deleteDownloadDialogOpen) {
@@ -233,6 +289,8 @@ fun ItemButtonsBar(
                     deleteDownloadDialogOpen = false
                 },
                 onDismiss = { deleteDownloadDialogOpen = false },
+                message =
+                    deleteDownloadMessage ?: stringResource(CoreR.string.delete_download_message),
             )
         }
     }

@@ -123,6 +123,8 @@ fun MovieScreen(
             viewModel.onAction(action)
         },
         onDownloaderAction = { action -> downloaderViewModel.onAction(action) },
+        defaultStorageLocation = downloaderViewModel.getDefaultStorageLocation(),
+        onRememberStorageLocation = { downloaderViewModel.setDefaultStorageLocation(it) },
     )
 }
 
@@ -132,6 +134,8 @@ private fun MovieScreenLayout(
     downloaderState: DownloaderState,
     onAction: (MovieAction) -> Unit,
     onDownloaderAction: (DownloaderAction) -> Unit,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -219,6 +223,8 @@ private fun MovieScreenLayout(
                     ItemButtonsBar(
                         item = movie,
                         downloaderState = downloaderState,
+                        defaultStorageLocation = defaultStorageLocation,
+                        onRememberStorageLocation = onRememberStorageLocation,
                         onPlayClick = { startFromBeginning ->
                             onAction(MovieAction.Play(startFromBeginning = startFromBeginning))
                         },

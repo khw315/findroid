@@ -121,6 +121,8 @@ fun EpisodeScreen(
             viewModel.onAction(action)
         },
         onDownloaderAction = { action -> downloaderViewModel.onAction(action) },
+        defaultStorageLocation = downloaderViewModel.getDefaultStorageLocation(),
+        onRememberStorageLocation = { downloaderViewModel.setDefaultStorageLocation(it) },
     )
 }
 
@@ -130,6 +132,8 @@ private fun EpisodeScreenLayout(
     downloaderState: DownloaderState,
     onAction: (EpisodeAction) -> Unit,
     onDownloaderAction: (DownloaderAction) -> Unit,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -222,6 +226,8 @@ private fun EpisodeScreenLayout(
                     ItemButtonsBar(
                         item = episode,
                         downloaderState = downloaderState,
+                        defaultStorageLocation = defaultStorageLocation,
+                        onRememberStorageLocation = onRememberStorageLocation,
                         onPlayClick = { startFromBeginning ->
                             onAction(EpisodeAction.Play(startFromBeginning = startFromBeginning))
                         },

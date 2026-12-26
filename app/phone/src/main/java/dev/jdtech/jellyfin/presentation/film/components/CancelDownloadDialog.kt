@@ -10,10 +10,14 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 
 @Composable
-fun CancelDownloadDialog(onCancel: () -> Unit, onDismiss: () -> Unit) {
+fun CancelDownloadDialog(
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+    message: String = stringResource(CoreR.string.cancel_download_message),
+) {
     AlertDialog(
         title = { Text(text = stringResource(CoreR.string.cancel_download)) },
-        text = { Text(text = stringResource(CoreR.string.cancel_download_message)) },
+        text = { Text(text = message) },
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = onCancel) {
