@@ -112,4 +112,5 @@
     <string name="advanced">Advanced</string>
     <string name="discard_changes_dialog_title">Discard changes?</string>
     <string name="discard_changes_dialog_text">You have unsaved changes.</string>
+    <string name="pref_player_default_playback_speed">Default playback speed</string>
 </resources>

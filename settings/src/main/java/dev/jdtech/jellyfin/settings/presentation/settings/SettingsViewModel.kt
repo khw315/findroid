@@ -281,6 +281,14 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                                     options = R.array.player_backends,
                                                     optionValues = R.array.player_backends,
                                                 ),
+                                                PreferenceSelect(
+                                                    nameStringResource =
+                                                        R.string.pref_player_default_playback_speed,
+                                                    backendPreference =
+                                                        appPreferences.playerDefaultPlaybackSpeed,
+                                                    options = R.array.playback_speeds,
+                                                    optionValues = R.array.playback_speed_values,
+                                                ),
                                                 PreferenceCategory(
                                                     nameStringResource = R.string.mpv_options,
                                                     onClick = {
