@@ -108,14 +108,14 @@
                 android:layout_height="0dp" />
 
             <ImageButton
-                android:id="@+id/btn_audio_track"
+                android:id="@+id/btn_sleep_timer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
                 android:background="@drawable/transparent_circle_background"
-                android:contentDescription="@string/select_audio_track"
+                android:contentDescription="@string/sleep_timer"
                 android:padding="16dp"
-                android:src="@drawable/ic_speaker"
+                android:src="@drawable/ic_moon"
                 app:tint="@android:color/white" />
 
             <Space

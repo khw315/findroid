@@ -82,6 +82,10 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     // Player - PiP
     val playerPipGesture = Preference("pref_player_picture_in_picture_gesture", false)
 
+    // Player - playback speed
+    val playerDefaultPlaybackSpeed =
+        Preference<String?>("pref_player_default_playback_speed", "1.0")
+
     // Downloads
     val downloadOverMobileData = Preference("pref_downloads_mobile_data", false)
     val downloadWhenRoaming = Preference("pref_downloads_roaming", false)
