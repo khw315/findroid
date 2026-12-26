@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.syncplay
 
 import dev.jdtech.jellyfin.api.JellyfinApi
-import dev.jdtech.jellyfin.repository.JellyfinRepository
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -74,7 +73,7 @@ sealed interface SyncPlayDriftAction {
 
 class SyncPlayManager(
     private val jellyfinApi: JellyfinApi,
-    private val repository: JellyfinRepository,
+    private val repository: SyncPlayRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -104,6 +103,18 @@ class SyncPlayManager(
 
     fun markRemoteCommandApplied(windowMs: Long = 350L) {
         ignoreLocalEventsUntilMs = System.currentTimeMillis() + windowMs
+    }
+
+    suspend fun setNewQueue(
+        playingQueue: List<UUID>,
+        playingItemPosition: Int = 0,
+        startPositionTicks: Long = 0L,
+    ) {
+        repository.syncPlaySetNewQueue(
+            playingQueue = playingQueue,
+            playingItemPosition = playingItemPosition,
+            startPositionTicks = startPositionTicks,
+        )
     }
 
     private fun shouldIgnoreLocalEvent(): Boolean =

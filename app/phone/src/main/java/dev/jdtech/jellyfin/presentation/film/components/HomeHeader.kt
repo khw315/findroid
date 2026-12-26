@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
@@ -149,7 +150,7 @@ fun HomeHeader(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_users),
-                            contentDescription = stringResource(CoreR.string.syncplay),
+                            contentDescription = stringResource(FilmR.string.syncplay),
                             tint =
                                 if (isInSyncPlayGroup) {
                                     MaterialTheme.colorScheme.onPrimaryContainer

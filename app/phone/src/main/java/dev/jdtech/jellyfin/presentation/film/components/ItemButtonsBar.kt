@@ -34,6 +34,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidShow
@@ -199,7 +200,7 @@ fun ItemButtonsBar(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_users),
-                            contentDescription = stringResource(CoreR.string.syncplay),
+                            contentDescription = stringResource(FilmR.string.syncplay),
                         )
                     }
                 }

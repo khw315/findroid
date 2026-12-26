@@ -8,9 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.syncplay.SyncPlayManager
+import dev.jdtech.jellyfin.syncplay.SyncPlayRepository
 import javax.inject.Singleton
 import kotlinx.coroutines.runBlocking
 
@@ -54,8 +54,16 @@ object ApiModule {
 
     @Singleton
     @Provides
+    fun provideSyncPlayRepository(
+        jellyfinApi: JellyfinApi,
+        appPreferences: AppPreferences,
+    ): SyncPlayRepository =
+        SyncPlayRepository(jellyfinApi = jellyfinApi, appPreferences = appPreferences)
+
+    @Singleton
+    @Provides
     fun provideSyncPlayManager(
         jellyfinApi: JellyfinApi,
-        repository: JellyfinRepository,
-    ): SyncPlayManager = SyncPlayManager(jellyfinApi = jellyfinApi, repository = repository)
+        syncPlayRepository: SyncPlayRepository,
+    ): SyncPlayManager = SyncPlayManager(jellyfinApi = jellyfinApi, repository = syncPlayRepository)
 }
