@@ -72,7 +72,13 @@ class SleepTimerEndedDialogFragment(
             LinearProgressIndicator(activity).apply {
                 max = PROGRESS_MAX
                 progress = PROGRESS_MAX
+                trackThickness = dp(4)
                 trackCornerRadius = dp(4)
+                wavelengthDeterminate = dp(28)
+                waveAmplitude = dp(3)
+                waveSpeed = dp(72)
+                indicatorTrackGapSize = dp(4)
+                trackStopIndicatorSize = dp(4)
                 layoutParams =
                     LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
