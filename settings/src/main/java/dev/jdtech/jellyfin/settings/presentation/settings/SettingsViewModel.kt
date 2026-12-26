@@ -771,6 +771,19 @@ constructor(
                                     PreferenceGroup(
                                         preferences =
                                             listOf(
+                                                PreferenceSwitch(
+                                                    nameStringResource = R.string.auto_offline_mode,
+                                                    descriptionStringRes =
+                                                        R.string.auto_offline_mode_summary,
+                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
+                                                    backendPreference =
+                                                        appPreferences.autoOfflineMode,
+                                                ),
+                                            ),
+                                    ),
+                                    PreferenceGroup(
+                                        preferences =
+                                            listOf(
                                                 PreferenceLongInput(
                                                     nameStringResource =
                                                         R.string.settings_request_timeout,

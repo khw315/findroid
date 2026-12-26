@@ -10,6 +10,8 @@ sealed interface HomeAction {
 
     data object OnRetryClick : HomeAction
 
+    data object OnGoOnlineClick : HomeAction
+
     data object OnSearchClick : HomeAction
 
     data object OnSettingsClick : HomeAction

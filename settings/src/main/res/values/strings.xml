@@ -116,4 +116,6 @@
     <string name="download_storage_ask">Always ask</string>
     <string name="download_storage_internal">Internal</string>
     <string name="download_storage_external">External</string>
+    <string name="auto_offline_mode">Auto offline mode</string>
+    <string name="auto_offline_mode_summary">Automatically switch to Offline Mode when the server is unreachable</string>
 </resources>

@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.toView
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
 import timber.log.Timber
 
 @HiltViewModel
@@ -50,14 +54,50 @@ constructor(
                     loadServerName(serverId)
                 }
 
-                loadSection { loadSuggestions() }
-                loadSection { loadResumeItems() }
-                loadSection { loadNextUpItems() }
-                loadSection { loadViews() }
+                var firstError: Exception? = null
+                suspend fun runSection(load: suspend () -> Unit) {
+                    try {
+                        load()
+                    } catch (e: Exception) {
+                        if (firstError == null) firstError = e
+                    }
+                }
+
+                runSection { loadSuggestions() }
+                runSection { loadResumeItems() }
+                runSection { loadNextUpItems() }
+                runSection { loadViews() }
+
+                if (
+                    firstError != null &&
+                        !appPreferences.getValue(appPreferences.offlineMode) &&
+                        appPreferences.getValue(appPreferences.autoOfflineMode) &&
+                        isServerUnreachableError(firstError)
+                ) {
+                    Timber.i("Server unreachable; automatically switching to Offline Mode")
+                    appPreferences.setValue(appPreferences.offlineMode, true)
+                    _state.update { it.copy(error = null, isAutoOffline = true) }
+                    loadSection { loadSuggestions() }
+                    loadSection { loadResumeItems() }
+                    loadSection { loadNextUpItems() }
+                    loadSection { loadViews() }
+                } else if (firstError != null) {
+                    _state.update { it.copy(error = firstError) }
+                } else if (!appPreferences.getValue(appPreferences.offlineMode)) {
+                    _state.update { it.copy(isAutoOffline = false) }
+                }
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
             }
             _state.emit(_state.value.copy(isLoading = false))
+        }
+    }
+
+    private fun isServerUnreachableError(error: Throwable?): Boolean {
+        val causes = generateSequence(error) { it.cause }.toList()
+        if (causes.any { it is InvalidStatusException }) return false
+        return causes.any {
+            it is IOException || it is TimeoutException || it is ApiClientException
         }
     }
 
@@ -159,6 +199,11 @@ constructor(
     fun onAction(action: HomeAction) {
         when (action) {
             is HomeAction.OnRetryClick -> {
+                loadData()
+            }
+            is HomeAction.OnGoOnlineClick -> {
+                appPreferences.setValue(appPreferences.offlineMode, false)
+                _state.update { it.copy(isAutoOffline = false) }
                 loadData()
             }
             else -> Unit
