@@ -35,4 +35,5 @@
     <string name="downloads_select_all">Select all</string>
     <string name="downloads_delete_selected_title">Delete downloads</string>
     <string name="downloads_delete_selected_message">Are you sure you want to delete %1$d selected item(s) from your device?</string>
+    <string name="auto_offline_banner_message">Server unreachable. Switched to Offline Mode.</string>
 </resources>

@@ -11,5 +11,6 @@ data class HomeState(
     val nextUpSection: HomeItem.Section? = null,
     val views: List<HomeItem.ViewItem> = emptyList(),
     val isLoading: Boolean = false,
+    val isAutoOffline: Boolean = false,
     val error: Exception? = null,
 )
