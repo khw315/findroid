@@ -34,7 +34,12 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import kotlin.math.roundToInt
 
 @Composable
-fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryClick: () -> Unit) {
+fun DownloaderCard(
+    state: DownloaderState,
+    onCancelClick: () -> Unit,
+    onRetryClick: () -> Unit,
+    statusTextOverride: String? = null,
+) {
     val animatedProgress by
         animateFloatAsState(
             targetValue = state.progress,
@@ -49,12 +54,13 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
         }
 
     val statusText =
-        when (state.status) {
-            DownloadManager.STATUS_PENDING -> stringResource(CoreR.string.download_pending)
-            DownloadManager.STATUS_PAUSED -> stringResource(CoreR.string.download_paused)
-            DownloadManager.STATUS_FAILED -> stringResource(CoreR.string.download_failed)
-            else -> stringResource(CoreR.string.download_downloading)
-        }
+        statusTextOverride
+            ?: when (state.status) {
+                DownloadManager.STATUS_PENDING -> stringResource(CoreR.string.download_pending)
+                DownloadManager.STATUS_PAUSED -> stringResource(CoreR.string.download_paused)
+                DownloadManager.STATUS_FAILED -> stringResource(CoreR.string.download_failed)
+                else -> stringResource(CoreR.string.download_downloading)
+            }
 
     val progressIndicatorColor =
         when (state.status) {

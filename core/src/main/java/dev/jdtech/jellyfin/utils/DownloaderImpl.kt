@@ -16,9 +16,11 @@ import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidSource
+import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.FindroidSources
 import dev.jdtech.jellyfin.models.FindroidTrickplayInfo
 import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.toFindroidEpisode
 import dev.jdtech.jellyfin.models.toFindroidEpisodeDto
 import dev.jdtech.jellyfin.models.toFindroidMediaStreamDto
 import dev.jdtech.jellyfin.models.toFindroidMovieDto
@@ -208,6 +210,30 @@ class DownloaderImpl(
 
         File(context.filesDir, "trickplay/${item.id}").deleteRecursively()
         File(context.filesDir, "images/${item.id}").deleteRecursively()
+    }
+
+    override suspend fun deleteSeasonDownloads(seasonId: UUID) {
+        val userId = jellyfinRepository.getUserId()
+        val episodes =
+            database.getEpisodesBySeasonId(seasonId).map { it.toFindroidEpisode(database, userId) }
+        for (episode in episodes) {
+            for (source in episode.sources.filter { it.type == FindroidSourceType.LOCAL }) {
+                source.downloadId?.let { downloadManager.remove(it) }
+                deleteItem(episode, source)
+            }
+        }
+    }
+
+    override suspend fun deleteShowDownloads(showId: UUID) {
+        val userId = jellyfinRepository.getUserId()
+        val episodes =
+            database.getEpisodesByShowId(showId).map { it.toFindroidEpisode(database, userId) }
+        for (episode in episodes) {
+            for (source in episode.sources.filter { it.type == FindroidSourceType.LOCAL }) {
+                source.downloadId?.let { downloadManager.remove(it) }
+                deleteItem(episode, source)
+            }
+        }
     }
 
     override suspend fun getProgress(downloadId: Long?): Pair<Int, Int> {

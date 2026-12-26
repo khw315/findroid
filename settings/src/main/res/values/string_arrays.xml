@@ -52,4 +52,14 @@
         <item>COMMERCIAL</item>
         <item>UNKNOWN</item>
     </string-array>
+    <string-array name="download_storage_locations">
+        <item>@string/download_storage_ask</item>
+        <item>@string/download_storage_internal</item>
+        <item>@string/download_storage_external</item>
+    </string-array>
+    <string-array name="download_storage_location_values">
+        <item>ask</item>
+        <item>internal</item>
+        <item>external</item>
+    </string-array>
 </resources>

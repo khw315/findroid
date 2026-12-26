@@ -14,6 +14,12 @@ sealed interface SeasonAction {
 
     data object UnmarkAsFavorite : SeasonAction
 
+    data class DownloadSeason(val storageIndex: Int = 0) : SeasonAction
+
+    data object CancelSeasonDownload : SeasonAction
+
+    data object DeleteSeasonDownload : SeasonAction
+
     data object OnBackClick : SeasonAction
 
     data object OnHomeClick : SeasonAction
@@ -21,4 +27,8 @@ sealed interface SeasonAction {
     data class NavigateToItem(val item: FindroidItem) : SeasonAction
 
     data class NavigateToSeries(val seriesId: UUID) : SeasonAction
+}
+
+sealed interface SeasonEvent {
+    data object SeasonDownloadsDeleted : SeasonEvent
 }

@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.isDownloading
+import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.Downloader
 import javax.inject.Inject
 import kotlinx.coroutines.Runnable
@@ -19,7 +20,19 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class DownloaderViewModel @Inject constructor(private val downloader: Downloader) : ViewModel() {
+class DownloaderViewModel
+@Inject
+constructor(
+    private val downloader: Downloader,
+    private val appPreferences: AppPreferences,
+) : ViewModel() {
+    fun getDefaultStorageLocation(): String =
+        appPreferences.getValue(appPreferences.downloadStorageLocation) ?: "ask"
+
+    fun setDefaultStorageLocation(location: String) {
+        appPreferences.setValue(appPreferences.downloadStorageLocation, location)
+    }
+
     private val _state = MutableStateFlow(DownloaderState())
     val state = _state.asStateFlow()
 

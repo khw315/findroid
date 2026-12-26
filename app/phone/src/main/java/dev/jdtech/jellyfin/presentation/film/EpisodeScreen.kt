@@ -158,6 +158,8 @@ fun EpisodeScreen(
             } else {
                 null
             },
+        defaultStorageLocation = downloaderViewModel.getDefaultStorageLocation(),
+        onRememberStorageLocation = { downloaderViewModel.setDefaultStorageLocation(it) },
     )
 
     if (showCastSheet) {
@@ -210,6 +212,8 @@ private fun EpisodeScreenLayout(
     onCastClick: (() -> Unit)? = null,
     isInSyncPlayGroup: Boolean = false,
     onSyncPlayClick: (() -> Unit)? = null,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -305,6 +309,8 @@ private fun EpisodeScreenLayout(
                         onCastClick = onCastClick,
                         isInSyncPlayGroup = isInSyncPlayGroup,
                         onSyncPlayClick = onSyncPlayClick,
+                        defaultStorageLocation = defaultStorageLocation,
+                        onRememberStorageLocation = onRememberStorageLocation,
                         onPlayClick = { startFromBeginning ->
                             onAction(EpisodeAction.Play(startFromBeginning = startFromBeginning))
                         },

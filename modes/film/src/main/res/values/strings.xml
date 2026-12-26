@@ -27,4 +27,12 @@
     <string name="syncplay_state_idle">Idle</string>
     <string name="syncplay_resync">Resync SyncPlay</string>
     <string name="syncplay_resyncing">Resyncing with SyncPlay group…</string>
+    <string name="season_downloading">Downloading (%1$d/%2$d)…</string>
+    <string name="cancel_season_download_message">Are you sure you want to cancel all active downloads in this season?</string>
+    <string name="delete_season_download_message">Are you sure you want to delete all downloaded episodes in this season?</string>
+    <string name="remember_storage_choice">Remember my choice</string>
+    <string name="downloads_selected_count">%1$d selected</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="downloads_delete_selected_title">Delete downloads</string>
+    <string name="downloads_delete_selected_message">Are you sure you want to delete %1$d selected item(s) from your device?</string>
 </resources>

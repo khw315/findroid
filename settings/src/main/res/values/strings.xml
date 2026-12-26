@@ -112,4 +112,8 @@
     <string name="advanced">Advanced</string>
     <string name="discard_changes_dialog_title">Discard changes?</string>
     <string name="discard_changes_dialog_text">You have unsaved changes.</string>
+    <string name="download_storage_location">Storage location</string>
+    <string name="download_storage_ask">Always ask</string>
+    <string name="download_storage_internal">Internal</string>
+    <string name="download_storage_external">External</string>
 </resources>

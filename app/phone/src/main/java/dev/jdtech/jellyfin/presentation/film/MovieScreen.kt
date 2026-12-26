@@ -160,6 +160,8 @@ fun MovieScreen(
             } else {
                 null
             },
+        defaultStorageLocation = downloaderViewModel.getDefaultStorageLocation(),
+        onRememberStorageLocation = { downloaderViewModel.setDefaultStorageLocation(it) },
     )
 
     if (showCastSheet) {
@@ -212,6 +214,8 @@ private fun MovieScreenLayout(
     onCastClick: (() -> Unit)? = null,
     isInSyncPlayGroup: Boolean = false,
     onSyncPlayClick: (() -> Unit)? = null,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -302,6 +306,8 @@ private fun MovieScreenLayout(
                         onCastClick = onCastClick,
                         isInSyncPlayGroup = isInSyncPlayGroup,
                         onSyncPlayClick = onSyncPlayClick,
+                        defaultStorageLocation = defaultStorageLocation,
+                        onRememberStorageLocation = onRememberStorageLocation,
                         onPlayClick = { startFromBeginning ->
                             onAction(MovieAction.Play(startFromBeginning = startFromBeginning))
                         },

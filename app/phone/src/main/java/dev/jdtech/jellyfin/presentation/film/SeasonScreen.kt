@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.presentation.film
 
+import android.app.DownloadManager
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +30,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
+import dev.jdtech.jellyfin.film.presentation.season.SeasonEvent
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
@@ -48,7 +53,9 @@ import dev.jdtech.jellyfin.presentation.film.components.ItemPoster
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
 
@@ -62,12 +69,25 @@ fun SeasonScreen(
     viewModel: SeasonViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val isOfflineMode = LocalOfflineMode.current
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadSeason(seasonId = seasonId) }
 
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is SeasonEvent.SeasonDownloadsDeleted -> {
+                if (isOfflineMode) {
+                    navigateBack()
+                }
+            }
+        }
+    }
+
     SeasonScreenLayout(
         state = state,
+        defaultStorageLocation = viewModel.getDefaultStorageLocation(),
+        onRememberStorageLocation = { viewModel.setDefaultStorageLocation(it) },
         onAction = { action ->
             when (action) {
                 is SeasonAction.Play -> {
@@ -88,7 +108,12 @@ fun SeasonScreen(
 }
 
 @Composable
-private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> Unit) {
+private fun SeasonScreenLayout(
+    state: SeasonState,
+    onAction: (SeasonAction) -> Unit,
+    defaultStorageLocation: String = "ask",
+    onRememberStorageLocation: ((String) -> Unit)? = null,
+) {
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
@@ -141,8 +166,39 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                         },
                     )
                     Spacer(Modifier.height(MaterialTheme.spacings.default.div(2)))
+                    val seasonDownload = state.downloadState
+                    val seasonDownloaderState =
+                        DownloaderState(
+                            status = seasonDownload.status,
+                            progress = seasonDownload.progress,
+                            errorText = seasonDownload.errorText,
+                        )
+                    val downloadStatusText =
+                        if (
+                            seasonDownload.totalCount > 0 &&
+                                (seasonDownload.status == DownloadManager.STATUS_RUNNING ||
+                                    seasonDownload.status == DownloadManager.STATUS_PENDING)
+                        ) {
+                            stringResource(
+                                FilmR.string.season_downloading,
+                                seasonDownload.completedCount,
+                                seasonDownload.totalCount,
+                            )
+                        } else {
+                            null
+                        }
                     ItemButtonsBar(
                         item = season,
+                        downloaderState = seasonDownloaderState,
+                        isDownloadedOverride = seasonDownload.isAllDownloaded,
+                        canDownloadOverride = seasonDownload.canDownloadAny,
+                        downloadStatusText = downloadStatusText,
+                        cancelDownloadMessage =
+                            stringResource(FilmR.string.cancel_season_download_message),
+                        deleteDownloadMessage =
+                            stringResource(FilmR.string.delete_season_download_message),
+                        defaultStorageLocation = defaultStorageLocation,
+                        onRememberStorageLocation = onRememberStorageLocation,
                         onPlayClick = { startFromBeginning ->
                             onAction(SeasonAction.Play(startFromBeginning = startFromBeginning))
                         },
@@ -159,9 +215,11 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                             }
                         },
                         onTrailerClick = {},
-                        onDownloadClick = {},
-                        onDownloadCancelClick = {},
-                        onDownloadDeleteClick = {},
+                        onDownloadClick = { storageIndex ->
+                            onAction(SeasonAction.DownloadSeason(storageIndex = storageIndex))
+                        },
+                        onDownloadCancelClick = { onAction(SeasonAction.CancelSeasonDownload) },
+                        onDownloadDeleteClick = { onAction(SeasonAction.DeleteSeasonDownload) },
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = state.episodes.isNotEmpty(),
