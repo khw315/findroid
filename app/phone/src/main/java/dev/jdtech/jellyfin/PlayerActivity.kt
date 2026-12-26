@@ -93,6 +93,13 @@ class PlayerActivity : BasePlayerActivity() {
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        val startPositionMs =
+            if (intent.extras!!.containsKey("startPositionMs")) {
+                intent.extras!!.getLong("startPositionMs")
+            } else {
+                null
+            }
+        val fromSyncPlayQueue = intent.extras!!.getBoolean("fromSyncPlayQueue", false)
 
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -138,6 +145,19 @@ class PlayerActivity : BasePlayerActivity() {
         val pipButton = binding.playerView.findViewById<ImageButton>(R.id.btn_pip)
         val lockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_lockview)
         val unlockButton = binding.playerView.findViewById<ImageButton>(R.id.btn_unlock)
+        val syncPlayResyncButton =
+            binding.playerView.findViewById<ImageButton>(R.id.btn_syncplay_resync)
+        val syncPlayResyncSpace = binding.playerView.findViewById<Space>(R.id.space_syncplay_resync)
+
+        syncPlayResyncButton.setOnClickListener {
+            viewModel.resyncSyncPlay()
+            android.widget.Toast.makeText(
+                    this,
+                    dev.jdtech.jellyfin.film.R.string.syncplay_resyncing,
+                    android.widget.Toast.LENGTH_SHORT,
+                )
+                .show()
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -147,6 +167,10 @@ class PlayerActivity : BasePlayerActivity() {
                         uiState.apply {
                             // Title
                             videoNameTextView.text = currentItemTitle
+
+                            // SyncPlay resync button
+                            syncPlayResyncButton.isVisible = isInSyncPlayGroup
+                            syncPlayResyncSpace.isVisible = isInSyncPlayGroup
 
                             // Media segment
                             currentSegment?.let { segment ->
@@ -244,6 +268,13 @@ class PlayerActivity : BasePlayerActivity() {
                     }
                 }
 
+                launch {
+                    while (true) {
+                        viewModel.checkSyncPlayDrift()
+                        delay(2000L)
+                    }
+                }
+
                 if (
                     appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton) ||
                         appPreferences.getValue(appPreferences.playerMediaSegmentsAutoSkip)
@@ -328,6 +359,8 @@ class PlayerActivity : BasePlayerActivity() {
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            startPositionMs = startPositionMs,
+            fromSyncPlayQueue = fromSyncPlayQueue,
         )
         hideSystemUI()
     }
@@ -339,11 +372,20 @@ class PlayerActivity : BasePlayerActivity() {
         val itemId = UUID.fromString(intent.extras!!.getString("itemId"))
         val itemKind = intent.extras!!.getString("itemKind")
         val startFromBeginning = intent.extras!!.getBoolean("startFromBeginning")
+        val startPositionMs =
+            if (intent.extras!!.containsKey("startPositionMs")) {
+                intent.extras!!.getLong("startPositionMs")
+            } else {
+                null
+            }
+        val fromSyncPlayQueue = intent.extras!!.getBoolean("fromSyncPlayQueue", false)
 
         viewModel.initializePlayer(
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            startPositionMs = startPositionMs,
+            fromSyncPlayQueue = fromSyncPlayQueue,
         )
     }
 

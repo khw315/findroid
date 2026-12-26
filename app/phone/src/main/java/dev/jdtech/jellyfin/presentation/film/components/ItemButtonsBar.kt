@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -31,9 +32,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
-import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidShow
@@ -55,6 +56,8 @@ fun ItemButtonsBar(
     downloaderState: DownloaderState? = null,
     canPlay: Boolean = true,
     onCastClick: (() -> Unit)? = null,
+    isInSyncPlayGroup: Boolean = false,
+    onSyncPlayClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
@@ -188,6 +191,25 @@ fun ItemButtonsBar(
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_cast),
                             contentDescription = stringResource(FilmR.string.cast),
+                        )
+                    }
+                }
+                if (onSyncPlayClick != null) {
+                    FilledTonalIconButton(
+                        onClick = onSyncPlayClick,
+                        colors =
+                            if (isInSyncPlayGroup) {
+                                IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            } else {
+                                IconButtonDefaults.filledTonalIconButtonColors()
+                            },
+                    ) {
+                        Icon(
+                            painter = painterResource(CoreR.drawable.ic_users),
+                            contentDescription = stringResource(FilmR.string.syncplay),
                         )
                     }
                 }

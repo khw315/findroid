@@ -12,4 +12,19 @@
     <string name="cast_pause">Pause</string>
     <string name="cast_resume">Resume</string>
     <string name="cast_stop">Stop</string>
+    <string name="syncplay">SyncPlay</string>
+    <string name="syncplay_no_groups">No active groups</string>
+    <string name="syncplay_no_groups_hint">Start a group to watch movies and episodes together in real time.</string>
+    <string name="syncplay_no_groups_join_only_hint">Wait for someone to create a SyncPlay group to join.</string>
+    <string name="create_syncplay_group">Create group</string>
+    <string name="syncplay_creating">Creating…</string>
+    <string name="join_group">Join</string>
+    <string name="syncplay_joining">Joining…</string>
+    <string name="leave_group">Leave group</string>
+    <string name="syncplay_state_playing">Playing</string>
+    <string name="syncplay_state_paused">Paused</string>
+    <string name="syncplay_state_waiting">Waiting</string>
+    <string name="syncplay_state_idle">Idle</string>
+    <string name="syncplay_resync">Resync SyncPlay</string>
+    <string name="syncplay_resyncing">Resyncing with SyncPlay group…</string>
 </resources>

@@ -49,6 +49,8 @@ import dev.jdtech.jellyfin.film.presentation.cast.CastViewModel
 import dev.jdtech.jellyfin.film.presentation.movie.MovieAction
 import dev.jdtech.jellyfin.film.presentation.movie.MovieState
 import dev.jdtech.jellyfin.film.presentation.movie.MovieViewModel
+import dev.jdtech.jellyfin.film.presentation.syncplay.SyncPlayUiEvent
+import dev.jdtech.jellyfin.film.presentation.syncplay.SyncPlayViewModel
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
 import dev.jdtech.jellyfin.presentation.film.components.CastSheet
 import dev.jdtech.jellyfin.presentation.film.components.ExtraInfoText
@@ -57,6 +59,7 @@ import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
+import dev.jdtech.jellyfin.presentation.film.components.SyncPlaySheet
 import dev.jdtech.jellyfin.presentation.film.components.VideoMetadataBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -75,6 +78,7 @@ fun MovieScreen(
     viewModel: MovieViewModel = hiltViewModel(),
     downloaderViewModel: DownloaderViewModel = hiltViewModel(),
     castViewModel: CastViewModel = hiltViewModel(),
+    syncPlayViewModel: SyncPlayViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -84,6 +88,23 @@ fun MovieScreen(
     val downloaderState by downloaderViewModel.state.collectAsStateWithLifecycle()
     val castState by castViewModel.state.collectAsStateWithLifecycle()
     var showCastSheet by remember { mutableStateOf(false) }
+    val syncPlayState by syncPlayViewModel.state.collectAsStateWithLifecycle()
+    var showSyncPlaySheet by remember { mutableStateOf(false) }
+
+    ObserveAsEvents(syncPlayViewModel.events) { event ->
+        when (event) {
+            is SyncPlayUiEvent.OpenPlayer -> {
+                showSyncPlaySheet = false
+                val intent = Intent(context, PlayerActivity::class.java)
+                intent.putExtra("itemId", event.itemId.toString())
+                intent.putExtra("itemKind", event.itemKind.serialName)
+                intent.putExtra("startFromBeginning", event.startPositionMs == null)
+                intent.putExtra("fromSyncPlayQueue", true)
+                event.startPositionMs?.let { intent.putExtra("startPositionMs", it) }
+                context.startActivity(intent)
+            }
+        }
+    }
 
     LaunchedEffect(true) { viewModel.loadMovie(movieId = movieId) }
 
@@ -132,6 +153,13 @@ fun MovieScreen(
         },
         onDownloaderAction = { action -> downloaderViewModel.onAction(action) },
         onCastClick = if (!isOfflineMode) ({ showCastSheet = true }) else null,
+        isInSyncPlayGroup = syncPlayState.activeSyncPlayGroupId != null,
+        onSyncPlayClick =
+            if (!isOfflineMode && syncPlayState.canUseSyncPlay) {
+                { showSyncPlaySheet = true }
+            } else {
+                null
+            },
     )
 
     if (showCastSheet) {
@@ -155,6 +183,24 @@ fun MovieScreen(
             onDismissRequest = { showCastSheet = false },
         )
     }
+
+    if (showSyncPlaySheet) {
+        SyncPlaySheet(
+            state = syncPlayState,
+            onRefresh = { syncPlayViewModel.refresh() },
+            onSilentRefresh = { syncPlayViewModel.refresh(silent = true) },
+            onCreateSyncPlayGroup = { syncPlayViewModel.createSyncPlayGroup() },
+            onJoinSyncPlayGroup = { groupId ->
+                syncPlayViewModel.joinSyncPlayGroup(
+                    groupId = groupId,
+                    fallbackItemId = movieId,
+                    fallbackItemKind = BaseItemKind.MOVIE,
+                )
+            },
+            onLeaveSyncPlayGroup = { syncPlayViewModel.leaveSyncPlayGroup() },
+            onDismissRequest = { showSyncPlaySheet = false },
+        )
+    }
 }
 
 @Composable
@@ -164,6 +210,8 @@ private fun MovieScreenLayout(
     onAction: (MovieAction) -> Unit,
     onDownloaderAction: (DownloaderAction) -> Unit,
     onCastClick: (() -> Unit)? = null,
+    isInSyncPlayGroup: Boolean = false,
+    onSyncPlayClick: (() -> Unit)? = null,
 ) {
     val safePadding = rememberSafePadding()
 
@@ -252,6 +300,8 @@ private fun MovieScreenLayout(
                         item = movie,
                         downloaderState = downloaderState,
                         onCastClick = onCastClick,
+                        isInSyncPlayGroup = isInSyncPlayGroup,
+                        onSyncPlayClick = onSyncPlayClick,
                         onPlayClick = { startFromBeginning ->
                             onAction(MovieAction.Play(startFromBeginning = startFromBeginning))
                         },
